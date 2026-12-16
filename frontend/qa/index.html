@@ -1,0 +1,784 @@
+<!doctype html><meta charset="utf-8" /><style>
+  body {
+    margin: 0;
+  }
+  iframe {
+    height: 100vh;
+    border: 0;
+    display: block;
+  }</style
+><output></output><iframe></iframe>
+<script type="module">
+  const { page, w, mode } = Object.fromEntries(
+    new URLSearchParams(location.search),
+  )
+  const frame = document.querySelector('iframe'),
+    out = document.querySelector('output')
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const win = frame.contentWindow
+  const $ = (s) => win.document.querySelector(s),
+    all = (s) => [...win.document.querySelectorAll(s)]
+  function check(ok, what) {
+    if (!ok) throw Error(what)
+    out.textContent += ' ' + what
+  }
+  async function click(s) {
+    const el = typeof s === 'string' ? $(s) : s
+    if (!el) throw Error('missing ' + s)
+    el.focus()
+    el.click()
+    await pause(45)
+  }
+  function button(label) {
+    return all('button').find(
+      (b) => b.innerText.trim().endsWith(label) && b.getClientRects().length,
+    )
+  }
+  async function input(s, value) {
+    const el = $(s)
+    if (!el) throw Error('missing ' + s)
+    Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(el),
+      'value',
+    ).set.call(el, value)
+    el.dispatchEvent(
+      new win.Event(el.tagName === 'SELECT' ? 'change' : 'input', {
+        bubbles: true,
+      }),
+    )
+    await pause(40)
+  }
+  const save = async () => {
+    await click(button('Lưu'))
+    await pause(350)
+  }
+  const search = 'main input[type="search"]'
+  async function open(path) {
+    frame.src = path
+    await new Promise((r) => (frame.onload = r))
+    await pause(800)
+  }
+  async function moduleInApp(name) {
+    const module = win.document.createElement('script')
+    module.type = 'module'
+    module.textContent =
+      "import * as service from '/src/mocks/" +
+      name +
+      ".ts';window.dispatchEvent(new CustomEvent('qa-ready',{detail:service}))"
+    return new Promise((resolve, reject) => {
+      win.addEventListener('qa-ready', (event) => resolve(event.detail), {
+        once: true,
+      })
+      module.onerror = reject
+      win.document.head.append(module)
+    })
+  }
+  async function run() {
+    if (
+      !import.meta.env.DEV ||
+      ![
+        'inventory',
+        'history',
+        'scope',
+        'ledger',
+        'stockErrors',
+        'products',
+        'warehouses',
+        'users',
+        'regression',
+        'errors',
+      ].includes(page)
+    )
+      throw Error('Chọn bộ kiểm thử trong README.')
+    if (!['320', '390', '768', '1440'].includes(w)) throw Error('Invalid width')
+    frame.style.width = w + 'px'
+    if (
+      sessionStorage.getItem('sf.fault') ||
+      sessionStorage.getItem('supplyflow.master.v1') ||
+      sessionStorage.getItem('supplyflow.preview')
+    )
+      throw Error('Dùng tab mới không có phiên SupplyFlow')
+    started = true
+    sessionStorage.setItem('supplyflow.preview', 'active')
+    if (
+      ['inventory', 'history', 'scope', 'ledger', 'stockErrors'].includes(page)
+    ) {
+      sessionStorage.setItem(
+        'supplyflow.preview',
+        '00000000-0000-4000-8000-000000000301',
+      )
+      await open(page === 'history' ? '/stock/movements' : '/inventory')
+    } else
+      await open(
+        page === 'errors' || page === 'regression' ? '/dashboard' : '/' + page,
+      )
+    if (mode === 'shot') return
+    check(
+      win.innerWidth === Number(w) &&
+        win.document.body.scrollWidth <= Number(w),
+      'width',
+    )
+    if (page === 'inventory') {
+      const site = 'main select[aria-label="Kho hàng"]'
+      const level = 'select[aria-label="Trạng thái tồn kho"]'
+      const product = 'select[aria-label="Sản phẩm"]'
+      check(
+        all('tbody tr').length === 5 && $('footer').innerText.includes('1186'),
+        'balances',
+      )
+      const first = $('tbody').innerText
+      await click(button('Sau'))
+      check($('tbody').innerText !== first, 'pagination')
+      await input(search, 'không tồn tại')
+      check(!all('tbody tr').length, 'empty')
+      await input(search, 'carton 5 lớp')
+      check(button('SKU-CTN-4030'), 'product-search')
+      await input(search, '')
+      await input(product, $(product).options[1].value)
+      check(
+        all('tbody tr').every((r) => r.innerText.includes('carton 5 lớp')) &&
+          all('tbody tr').length,
+        'product-filter',
+      )
+      await input(product, '')
+      await input(level, 'low')
+      check($('main footer').innerText.includes('11'), 'low-all')
+      await input(site, 'KHO-HCM-01')
+      await pause(400)
+      check(
+        $('header select').value === 'KHO-HCM-01' &&
+          $('main').innerText.includes('7 SKU'),
+        'scope',
+      )
+      await input(level, 'Chưa cấu hình')
+      check(all('tbody tr').length === 1, 'null-threshold')
+      await input(level, 'Hết hàng')
+      check(button('SKU-TEM-100150'), 'zero')
+      await input(level, '')
+      await input(search, 'ctn-4030')
+      await click(button('SKU-CTN-4030'))
+      const modal = $('dialog[open]')
+      check(
+        modal.innerText.includes('1.240') &&
+          modal.innerText.includes('300') &&
+          !modal.querySelector('input') &&
+          modal.scrollWidth <= modal.clientWidth,
+        'detail',
+      )
+      await click('dialog[open] a')
+      await pause(500)
+      check(
+        win.location.pathname === '/stock/movements' &&
+          all('tbody tr').length === 2 &&
+          all('tbody tr').every((r) => r.innerText.includes('SKU-CTN-4030')),
+        'history',
+      )
+      await click(button('Xem'))
+      await pause(250)
+      check($('dialog[open]').innerText.includes('Mã dòng phiếu'), 'line')
+      await click(button('Đóng'))
+      await click('aside a[href="/dashboard"]')
+      check(
+        $('main').innerText.includes('7 SKU') &&
+          $('main select').value === 'KHO-HCM-01',
+        'dashboard',
+      )
+      await click('main a[href^="/inventory"]')
+      await pause(450)
+      check(
+        $(level).value === 'low' && $('main footer').innerText.includes('7'),
+        'link',
+      )
+      await input('header select', 'KHO-HN-01')
+      await pause(400)
+      check(
+        $(site).value === 'KHO-HN-01' && $('main').innerText.includes('4 SKU'),
+        'header',
+      )
+    }
+    if (page === 'history') {
+      check(
+        all('tbody tr').length === 5 &&
+          $('tbody').innerText.includes('PN-2026-0142'),
+        'posted',
+      )
+      await click(button('Sau'))
+      check(!$('tbody').innerText.includes('PN-2026-0142'), 'pagination')
+      await input(search, 'PX-2026-0318')
+      check(
+        all('tbody tr').length === 1 && $('tbody').innerText.includes('120'),
+        'reference',
+      )
+      await input(search, '')
+      await input('select[aria-label="Loại biến động"]', 'OUT')
+      check(
+        all('tbody tr').every((r) => r.innerText.includes('Xuất kho')),
+        'direction',
+      )
+      await input('select[aria-label="Loại biến động"]', '')
+      await input(search, 'CTN-4030')
+      await input('input[type=date]', '2026-12-14')
+      await input('label:nth-of-type(2) input[type=date]', '2026-12-14')
+      check(
+        all('tbody tr').length === 1 && $('tbody').innerText.includes('450'),
+        'date-range',
+      )
+      await input('input[type=date]', '2026-12-15')
+      check($('main [role=alert]') && !$('tbody'), 'invalid-range')
+      await click(button('Bỏ lọc ngày'))
+      check(all('tbody tr').length === 2, 'reset-date')
+      await click(button('Xem'))
+      await pause(200)
+      check(
+        $('dialog[open]').innerText.includes('Đã ghi sổ') &&
+          !$('dialog[open] input'),
+        'read-only',
+      )
+    }
+    if (page === 'scope') {
+      const { users, warehouses } = await moduleInApp('catalog')
+      const { inventory } = await moduleInApp('inventory')
+      const params = { page: 0, size: 100 }
+      const other = warehouses[1].id
+      sessionStorage.setItem('supplyflow.preview', users[1].id)
+      const b = (await inventory.movements({ ...params, warehouseId: other }))
+        .items[0]
+      const start = b.postedAt
+      const selected = await inventory.balances({
+        ...params,
+        warehouseId: other,
+        skuId: b.skuId,
+      })
+      check(
+        selected.totalElements === 1 && selected.items[0].onHand === 35,
+        'pair',
+      )
+      check(
+        !(await inventory.balances({ ...params, warehouseId: other, page: 20 }))
+          .items.length,
+        'past-end',
+      )
+      await rejects(
+        inventory.movements({ ...params, size: 101 }),
+        422,
+        'page-size',
+      )
+      check(
+        (
+          await inventory.movements({
+            ...params,
+            warehouseId: other,
+            from: start,
+          })
+        ).items.some((m) => m.id === b.id),
+        'from-inclusive',
+      )
+      check(
+        !(
+          await inventory.movements({
+            ...params,
+            warehouseId: other,
+            to: start,
+          })
+        ).items.some((m) => m.id === b.id),
+        'to-exclusive',
+      )
+      await rejects(
+        inventory.movements({ ...params, from: start, to: start }),
+        422,
+        'invalid',
+      )
+      for (const profile of [users[0], users[3]]) {
+        sessionStorage.setItem('supplyflow.preview', profile.id)
+        await rejects(
+          inventory.balances({ ...params, warehouseId: other }),
+          403,
+          'balance-denied',
+        )
+        await rejects(
+          inventory.movements({ ...params, warehouseId: other }),
+          403,
+          'movement-denied',
+        )
+        await rejects(inventory.source(b.stockDocumentId), 403, 'source-denied')
+      }
+      sessionStorage.setItem('supplyflow.preview', users[0].id)
+      for (const path of ['/inventory', '/stock/movements']) {
+        await open(path)
+        check(
+          $('main').innerText.includes('403') &&
+            !$('aside a[href="' + path + '"]'),
+          'admin-url',
+        )
+      }
+      sessionStorage.setItem('supplyflow.preview', users[3].id)
+      await open('/inventory?warehouseId=' + other)
+      check($('main').innerText.includes('403') && !$('tbody'), 'staff-url')
+      await open('/inventory')
+      check(
+        all('tbody tr').length === 5 &&
+          all('tbody tr').every((r) => r.innerText.includes('TP.HCM')) &&
+          $('main footer').innerText.includes('765'),
+        'staff',
+      )
+      sessionStorage.setItem('supplyflow.preview', users[5].id)
+      await open('/stock/movements')
+      check(
+        !all('tbody tr').length &&
+          $('main').innerText.includes('Không có dữ liệu'),
+        'no-sites',
+      )
+    }
+    if (page === 'ledger') {
+      const { ledger } = await moduleInApp('store')
+      const { users, warehouses } = await moduleInApp('catalog')
+      const { inventory } = await moduleInApp('inventory')
+      const { previewDashboard } = await moduleInApp('dashboard')
+      const totals = new Map()
+      let valid = true
+      for (const m of [...ledger.movements].reverse()) {
+        const doc = ledger.documents.get(m.stockDocumentId)
+        const line = doc.items.find((i) => i.id === m.stockDocumentItemId)
+        const key = m.warehouseId + m.skuId
+        const qty =
+          (totals.get(key) ?? 0) +
+          (m.direction === 'IN' ? m.quantity : -m.quantity)
+        if (
+          qty < 0 ||
+          doc.status !== 'POSTED' ||
+          line.skuId !== m.skuId ||
+          line.quantity !== m.quantity ||
+          doc.warehouseId !== m.warehouseId ||
+          doc.direction !== m.direction
+        )
+          valid = false
+        totals.set(key, qty)
+      }
+      check(valid && ledger.movements.length === 2140, 'posted-lines')
+      check(
+        ledger.balances.length === 1428 &&
+          ledger.balances.every(
+            (b) => b.onHand === totals.get(b.warehouseId + b.skuId),
+          ),
+        'reconcile',
+      )
+      for (const qty of [4, 5])
+        check(
+          ledger.balances.some(
+            (b) =>
+              b.minimumStock === 5 &&
+              b.onHand === qty &&
+              b.lowStock === qty < 5,
+          ),
+          'threshold-' + qty,
+        )
+      check(ledger.balances.filter((b) => b.lowStock).length === 14, 'warnings')
+      check(
+        ledger.balances
+          .filter((b) => b.minimumStock === null)
+          .every((b) => b.lowStock === null),
+        'nullable',
+      )
+      sessionStorage.setItem('supplyflow.preview', users[0].id)
+      const dashboard = previewDashboard('all', '30d', 'cai')
+      check(
+        dashboard.posted === ledger.documents.size &&
+          dashboard.low === 14 &&
+          !dashboard.alerts.length &&
+          !dashboard.movements.length,
+        'aggregate',
+      )
+      sessionStorage.setItem('supplyflow.preview', users[1].id)
+      const seen = new Map()
+      let shared = false
+      for (const b of ledger.balances) {
+        if (seen.has(b.skuId) && seen.get(b.skuId) !== b.warehouseId) {
+          shared = true
+          break
+        }
+        seen.set(b.skuId, b.warehouseId)
+      }
+      check(shared, 'multi-site')
+      const third = warehouses[2].id
+      await rejects(
+        inventory.balances({ warehouseId: third, page: 0, size: 20 }),
+        403,
+        'manager-denied',
+      )
+      const { users: accounts } = await moduleInApp('users')
+      sessionStorage.setItem('supplyflow.preview', users[0].id)
+      await accounts.update(users[1].id, { ...users[1], warehouseIds: [third] })
+      sessionStorage.setItem('supplyflow.preview', users[1].id)
+      await open('/stock/movements')
+      await click(button('Xem'))
+      await pause(200)
+      check(
+        $('dialog[open]').innerText.includes('Đơn mua hàng liên quan'),
+        'po-reference',
+      )
+    }
+    if (page === 'stockErrors') {
+      for (const path of ['/inventory', '/stock/movements']) {
+        sessionStorage.setItem('sf.fault', '503')
+        await open(path)
+        check($('main [role=alert]')?.innerText.includes('503'), 'error')
+        sessionStorage.removeItem('sf.fault')
+        await click(button('Thử lại'))
+        check($('main [role=status]'), 'loading')
+        await pause(450)
+        check(all('tbody tr').length === 5, 'retry')
+      }
+    }
+    if (page === 'products') {
+      check(all('tbody tr').length === 6, 'loaded')
+      await click(button('Sau'))
+      check(all('tbody tr').length === 6, 'pagination')
+      await click(button('Trước'))
+      await input(search, 'xyz---')
+      check(!all('tbody tr').length, 'empty')
+      await input(search, '')
+      await input('main select', 'Cuộn')
+      check(all('tbody tr').length === 3, 'filter')
+      await input('main select', '')
+      await click(button('Thêm sản phẩm'))
+      check(win.document.activeElement.name === 'name', 'focus')
+      await save()
+      check($('[aria-invalid=true]'), 'required')
+      await input('[name=name]', 'QA Product')
+      const submit = button('Lưu')
+      submit.click()
+      submit.click()
+      await pause(460)
+      check(
+        $('main aside h2')?.innerText === 'QA Product' &&
+          $('main footer').innerText.includes('43'),
+        'create-once',
+      )
+      await click('main aside button')
+      await input('[name=name]', 'QA update')
+      await save()
+      check($('main aside h2')?.innerText === 'QA update', 'rename')
+      await click(button('Thêm SKU'))
+      await save()
+      check($('[aria-invalid=true]'), 'sku-required')
+      await click(button('Hủy'))
+      await click(button('Thêm SKU'))
+      await input('[name=code]', ' sku-ctn-4030 ')
+      await input('[name=unit]', 'Cuộn')
+      await save()
+      check($('[aria-invalid=true]'), 'duplicate')
+      await input('[name=code]', ' test-sku ')
+      await save()
+      check(button('TEST-SKU'), 'sku-created')
+      await click('[aria-label="Sửa TEST-SKU"]')
+      await input('[name=code]', 'test-b')
+      await save()
+      check(button('TEST-B'), 'sku-updated')
+      await input('main aside input', 'no-match')
+      check(!button('TEST-B'), 'sku-search')
+      await input('main aside input', '')
+      await input('main aside select', 'Cuộn')
+      check(button('TEST-B'), 'sku-unit')
+      await click(button('TEST-B'))
+      check($('[name=code]').readOnly, 'detail')
+      await click(button('Đóng'))
+      await input(search, 'QA update')
+      check(all('tbody tr').length === 1, 'search')
+      await click('aside a[href="/dashboard"]')
+      check($('main').innerText.includes('1.429'), 'dashboard-count')
+      const { products, skus } = await moduleInApp('products')
+      const params = { page: 0, size: 100 }
+      const first = (await skus.list(params)).items[0]
+      const both = await Promise.allSettled(
+        [first.productId, (await products.list(params)).items[1].id].map(
+          (productId) => skus.create({ productId, code: 'race', unit: 'A' }),
+        ),
+      )
+      check(both.filter((r) => r.status === 'fulfilled').length === 1, 'unique')
+      await rejects(
+        skus.update(first.id, { ...first, unit: 'x' }),
+        409,
+        'history',
+      )
+      await rejects(
+        products.update(first.productId, { version: 42, name: 'x' }),
+        409,
+        'stale',
+      )
+    }
+    if (page === 'warehouses') {
+      check(all('tbody tr').length === 4, 'loaded')
+      check(
+        all('header select[aria-label="Phạm vi kho hàng"] option').length === 4,
+        'active',
+      )
+      await input('main select', 'Ngừng hoạt động')
+      check(all('tbody tr').length === 1, 'status')
+      await input('main select', '')
+      await input(search, 'no match')
+      check(!all('tbody tr').length, 'empty')
+      await input(search, '')
+      await click(button('Thêm kho hàng'))
+      await save()
+      check($('[aria-invalid=true]'), 'required')
+      check(
+        $('dialog[open]').scrollWidth <= $('dialog[open]').clientWidth,
+        'form-width',
+      )
+      await input('[name=name]', 'QA Warehouse')
+      await save()
+      check($('main aside h2')?.innerText === 'QA Warehouse', 'create')
+      check(
+        all('header select[aria-label="Phạm vi kho hàng"] option').length === 5,
+        'header',
+      )
+      await click('main aside button')
+      await input('[name=name]', 'QA renamed')
+      await save()
+      check($('main aside h2')?.innerText === 'QA renamed', 'rename')
+      await click(button('Trước'))
+      check(all('tbody tr').length === 4, 'pagination')
+      await input(search, 'QA renamed')
+      check(all('tbody tr').length === 1, 'search')
+      await click('tbody [aria-label="Thao tác"]')
+      await click(button('Xem chi tiết'))
+      check($('main aside h2').innerText === 'QA renamed', 'menu')
+      await open('/dashboard')
+      check(
+        all('main select option').some((o) => o.text.includes('QA renamed')),
+        'sync',
+      )
+      const { warehouses } = await moduleInApp('warehouses')
+      const { users } = await moduleInApp('catalog')
+      const admin = await warehouses.list({ page: 0, size: 100 })
+      sessionStorage.setItem('supplyflow.preview', users[3].id)
+      check(
+        (await warehouses.list({ page: 0, size: 100 })).items.length === 1,
+        'scope',
+      )
+      await rejects(warehouses.get(admin.items[1].id), 403, 'cross-warehouse')
+      await rejects(warehouses.create({ name: 'No' }), 403, 'forbidden')
+    }
+    if (page === 'users') {
+      check(all('tbody tr').length === 5, 'loaded')
+      await input(search, 'no match')
+      check(!all('tbody tr').length, 'empty')
+      await input(search, '')
+      await click(button('Sau'))
+      check(all('tbody tr').length === 1, 'pagination')
+      await click(button('Trước'))
+      await input('main select', 'MANAGER')
+      check(all('tbody tr').length === 2, 'roles')
+      await input('main select', '')
+      await input('main select:nth-of-type(2)', 'Đã khóa')
+      check(all('tbody tr').length === 1, 'status')
+      await input('main select:nth-of-type(2)', '')
+      await click(button('Thêm người dùng'))
+      await save()
+      check($('[aria-invalid=true]'), 'required')
+      await input('[name=username]', 'bao.pq')
+      await save()
+      check($('[aria-invalid=true]'), 'duplicate')
+      check(
+        $('dialog[open]').scrollWidth <= $('dialog[open]').clientWidth,
+        'form-width',
+      )
+      await input('[name=username]', 'qa.user')
+      await click('[name=warehouseIds]')
+      await save()
+      await input(search, 'qa.user')
+      check(
+        all('tbody tr').length === 1 && $('tbody').innerText.includes('TP.HCM'),
+        'create',
+      )
+      await click(button('qa.user'))
+      check(
+        $('[name=username]').readOnly && !$('input[type=password]'),
+        'detail',
+      )
+      await click(button('Đóng'))
+      await click(button('Phân quyền'))
+      await input('[name=role]', 'MANAGER')
+      await click(all('[name=warehouseIds]')[1])
+      await click('[name=locked]')
+      await click(button('Lưu'))
+      await click(button('Xác nhận'))
+      await pause(400)
+      check(
+        $('tbody').innerText.includes('Đã khóa') &&
+          $('tbody').innerText.includes('MANAGER') &&
+          $('tbody').innerText.includes('Hà Nội'),
+        'access',
+      )
+      const { users } = await moduleInApp('users')
+      const { warehouses } = await moduleInApp('warehouses')
+      const { demoLogin } = await moduleInApp('account')
+      const credentials = { username: 'qa.user', password: 'demo' }
+      check(!demoLogin(credentials), 'locked')
+      await click(button('Phân quyền'))
+      await click('[name=locked]')
+      await click(button('Lưu'))
+      await click(button('Xác nhận'))
+      await pause(400)
+      const id = demoLogin(credentials)
+      check(id, 'unlocked')
+      const qa = await users.get(id)
+      await rejects(
+        users.update(id, { ...qa, warehouseIds: ['bad'] }),
+        422,
+        'bad-warehouse',
+      )
+      await users.update(id, { ...qa, warehouseIds: [qa.warehouseIds[0]] })
+      sessionStorage.setItem('supplyflow.preview', id)
+      await rejects(warehouses.get(qa.warehouseIds[1]), 403, 'revoked')
+      check(
+        (await warehouses.get(qa.warehouseIds[0])).id === qa.warehouseIds[0],
+        'retained',
+      )
+      await rejects(users.list({ page: 0, size: 10 }), 403, 'manager')
+      await open('/users')
+      check(
+        $('main').innerText.includes('403') && !$('aside a[href="/users"]'),
+        'route',
+      )
+      await open('/dashboard')
+      check(
+        all('header select[aria-label="Phạm vi kho hàng"] option').length ===
+          2 && all('tbody tr').length === 2,
+        'scope',
+      )
+      sessionStorage.setItem(
+        'supplyflow.preview',
+        demoLogin({ username: 'bao.pq', password: 'demo' }),
+      )
+      await open('/dashboard')
+      check($('main').innerText.includes('403'), 'staff')
+      await open('/products')
+      check(!button('Thêm sản phẩm') && !button('Thêm SKU'), 'read-only')
+      const api = await moduleInApp('users')
+      await rejects(api.users.update(id, qa), 403, 'staff-write')
+      const catalog = await moduleInApp('products')
+      await rejects(
+        catalog.products.create({ name: 'test' }),
+        403,
+        'product-write',
+      )
+      await rejects(
+        catalog.skus.create({ productId: 'invalid', unit: 'Cái', code: 'T' }),
+        403,
+        'sku-write',
+      )
+      await open('/warehouses')
+      check(
+        all('tbody tr').length === 1 && !button('Thêm kho hàng'),
+        'staff-scope',
+      )
+      await open('/users')
+      check($('main').innerText.includes('403'), 'staff-users')
+    }
+    if (page === 'regression') {
+      sessionStorage.removeItem('supplyflow.preview')
+      await open('/users')
+      check($('#login-form'), 'guard')
+      await click('[type=submit]')
+      check($('#password-error:not([hidden])'), 'validation')
+      await input('#password', 'demo')
+      await click('#toggle-password')
+      check($('#password').type === 'text', 'reveal')
+      await input('#username', 'dung.hv')
+      await click('[type=submit]')
+      check($('#auth-error-banner:not([hidden])'), 'locked')
+      await input('#username', 'trung.nguyen')
+      await click('[type=submit]')
+      check(win.location.pathname === '/dashboard', 'login')
+      check(!$('main table') && !$('main a[href="/stock/in"]'), 'admin-summary')
+      await input('main select', 'KHO-HCM-01')
+      check($('header select').value === 'KHO-HCM-01', 'selector')
+      await input('select[aria-label="Khoảng thời gian"]', '30d')
+      check($('main').innerText.includes('730'), 'period')
+      const old = $('rect').getAttribute('height')
+      await input('select[aria-label="Nhóm đơn vị tính"]', 'kg')
+      check(old !== $('rect').getAttribute('height'), 'chart')
+      if (+w < 1024) {
+        await click('header button')
+        check($('dialog').open, 'drawer')
+        $('dialog').close()
+      } else {
+        await click('aside button')
+        check($('aside').offsetWidth < 100, 'collapse')
+        await click('aside button')
+      }
+      await click('aside a[href="/products"]')
+      await pause(450)
+      await click('aside a[href="/dashboard"]')
+      check(
+        $('main select').value === 'KHO-HCM-01' &&
+          $('main').innerText.includes('730') &&
+          $('select[aria-label="Nhóm đơn vị tính"]').value === 'kg',
+        'preserve',
+      )
+      await click('header button[aria-expanded]')
+      await click(button('Đăng xuất'))
+      check($('#login-form'), 'logout')
+    }
+    if (page === 'errors') {
+      for (const route of ['products', 'warehouses', 'users']) {
+        sessionStorage.setItem('sf.fault', '500')
+        await open('/' + route)
+        check($('[role=alert]')?.innerText.includes('500'), route + '-error')
+        sessionStorage.removeItem('sf.fault')
+        await click(button('Thử lại'))
+        check($('main [role=status]'), 'loading')
+        await pause(450)
+        check($('tbody tr'), 'retry')
+      }
+      const { products } = await moduleInApp('products')
+      for (const status of [401, 403, 409, 422]) {
+        sessionStorage.setItem('sf.fault', String(status))
+        await rejects(
+          products.create({ name: 'QA' }),
+          status,
+          'fault-' + status,
+        )
+      }
+      sessionStorage.removeItem('sf.fault')
+      sessionStorage.removeItem('supplyflow.preview')
+      await rejects(products.list({ page: 0, size: 10 }), 401, 'no-session')
+    }
+  }
+  async function rejects(p, status, label) {
+    let error
+    try {
+      await p
+    } catch (e) {
+      error = e
+    }
+    check(error?.status === status, label)
+  }
+  let started = false
+  run()
+    .finally(() => {
+      if (started && mode !== 'shot')
+        for (const key of [
+          'supplyflow.master.v1',
+          'supplyflow.preview',
+          'sf.fault',
+        ])
+          sessionStorage.removeItem(key)
+    })
+    .then(() => {
+      if (mode !== 'shot') out.textContent = 'PASS' + out.textContent
+    })
+    .catch(
+      (e) =>
+        (out.textContent =
+          'FAIL ' +
+          e +
+          ' ' +
+          e.stack +
+          ' after ' +
+          out.textContent +
+          ' ' +
+          win.document.body.innerText.slice(-160)),
+    )
+</script>

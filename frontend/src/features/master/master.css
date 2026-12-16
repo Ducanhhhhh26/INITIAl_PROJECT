@@ -1,0 +1,104 @@
+@reference "../../styles.css";
+.panel {
+  @apply rounded-lg bg-card-bg border border-border shadow-sm text-body-md;
+}
+.primary,
+.secondary,
+.icon-btn {
+  @apply inline-flex justify-center items-center gap-2 px-4 py-2 rounded-md text-label-lg transition-colors;
+}
+.primary {
+  @apply bg-primary text-on-primary hover:bg-primary-hover;
+}
+.secondary {
+  @apply bg-card-bg border border-border hover:bg-surface-subtle;
+}
+.icon-btn {
+  @apply p-1.5 text-text-secondary hover:bg-surface-subtle hover:text-primary;
+}
+.link {
+  @apply text-primary hover:underline text-label-lg text-left;
+}
+.field {
+  @apply block w-full mt-1 border border-border rounded-md bg-card-bg text-body-md py-2 px-3 focus:outline-primary;
+}
+input[type='search'].field {
+  margin-top: 0;
+}
+.master-table {
+  @apply text-left w-full text-body-sm;
+}
+.master-table :is(th, td) {
+  @apply px-4 py-3 border-b border-border;
+}
+.master-table th {
+  @apply whitespace-nowrap bg-page-bg text-label-md text-text-secondary;
+}
+.master-table td {
+  overflow-wrap: anywhere;
+  min-width: 86px;
+}
+.master-table td:first-child {
+  @apply font-mono text-mono-sm;
+  min-width: 120px;
+}
+.master-table td:nth-child(2) {
+  min-width: 150px;
+}
+.master-table tbody tr:hover {
+  @apply bg-page-bg;
+}
+.master-table tr:last-child td {
+  border: 0;
+}
+.master-table :is(th, td):last-child {
+  text-align: right;
+}
+.modal {
+  @apply m-auto max-w-[94vw] max-h-[90dvh] p-6 text-text-primary rounded-lg shadow-lg text-body-md backdrop:bg-black/40;
+  overflow-wrap: anywhere;
+}
+.modal label {
+  @apply text-label-md;
+}
+.modal fieldset {
+  grid-template-columns: minmax(0, 1fr);
+}
+button:disabled {
+  cursor: not-allowed;
+}
+.toolbar {
+  @apply flex flex-wrap gap-2 items-center;
+}
+.toolbar > button.primary {
+  margin-left: auto;
+}
+.badge {
+  @apply inline-block rounded-full px-2 py-0.5 text-label-md;
+}
+.toolbar {
+  min-width: 0;
+}
+.toolbar label {
+  min-width: 0;
+}
+.toolbar > button.primary {
+  max-width: 100%;
+}
+header select {
+  max-width: 200px;
+}
+main aside {
+  overflow-wrap: anywhere;
+}
+.master-table button {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 639px) {
+  .toolbar > button.primary {
+    margin-left: 0;
+  }
+  .toolbar :is(label, label input, select) {
+    width: 100%;
+  }
+}

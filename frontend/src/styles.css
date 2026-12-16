@@ -1,11 +1,119 @@
 @import 'tailwindcss';
-
+@import './fonts.css';
+@theme {
+  --color-primary: #2563eb;
+  --color-on-primary: #ffffff;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-tint: #eef0ff;
+  --color-on-primary-tint: #003ea8;
+  --color-sidebar-bg: #0f172a;
+  --color-on-sidebar: #f8fafc;
+  --color-sidebar-muted: #94a3b8;
+  --color-sidebar-hover: #1e293b;
+  --color-sidebar-border: #1e293b;
+  --color-page-bg: #f8fafc;
+  --color-card-bg: #ffffff;
+  --color-surface-subtle: #f1f5f9;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #64748b;
+  --color-text-muted: #94a3b8;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-success: #16a34a;
+  --color-on-success: #272727;
+  --color-success-tint: #dcfce7;
+  --color-on-success-tint: #166534;
+  --color-warning: #d97706;
+  --color-on-warning: #2a2a2a;
+  --color-warning-tint: #fef3c7;
+  --color-on-warning-tint: #92400e;
+  --color-error: #dc2626;
+  --color-on-error: #ffffff;
+  --color-error-tint: #fee2e2;
+  --color-on-error-tint: #991b1b;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 24px;
+  --spacing-page-margin: 24px;
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 32px;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-lg--letter-spacing: -0.02em;
+  --text-headline-md: 18px;
+  --text-headline-md--line-height: 26px;
+  --text-headline-md--font-weight: 600;
+  --text-headline-md--letter-spacing: -0.01em;
+  --text-title-md: 15px;
+  --text-title-md--line-height: 22px;
+  --text-title-md--font-weight: 600;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--font-weight: 400;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--font-weight: 400;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 500;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--font-weight: 500;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--font-weight: 600;
+  --text-label-sm--letter-spacing: 0.04em;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-mono-sm--font-weight: 500;
+  --font-sans: Inter, sans-serif;
+  --font-mono: 'Spline Sans Mono', monospace;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+@utility duration-state-change {
+  transition-duration: 120ms;
+}
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900;
+    @apply bg-page-bg text-text-primary antialiased;
   }
-
-  :focus-visible {
-    @apply outline-2 outline-offset-4 outline-teal-700;
+  button,
+  select {
+    cursor: pointer;
   }
+  button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-size: 20px;
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    max-width: 100%;
+  }
+}
+.symbol {
+  font-family: 'Material Symbols Outlined';
+  font-weight: 400;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: middle;
+  letter-spacing: normal;
+  text-transform: none;
+  flex-shrink: 0;
 }

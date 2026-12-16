@@ -12,3 +12,7 @@
 Giai đoạn khởi tạo đã thiết lập nền tảng kỹ thuật. Ưu tiên từng sprint và tiêu chí nghiệm thu nghiệp vụ cần được xác nhận trước khi triển khai.
 
 Phạm vi và điều kiện nghiệm thu theo [SRS](business/SRS.md). Kiểm thử quyền, transaction và concurrency đi cùng từng luồng P0.
+
+## Bổ sung Phase 1.3.1 · Frontend mock
+
+Sau tra cứu tồn kho, bổ sung quản lý barcode, quét và nhập Excel/CSV cho DRAFT nhập, xuất (FR-015/016). Kiểm tra bàn phím mô phỏng riêng với phần cứng USB. Ghi sổ, transaction và kiểm thử đồng thời của tuần 3 vẫn là hạng mục riêng.

@@ -1,0 +1,145 @@
+@reference "../../styles.css";
+.inventory .toolbar select {
+  max-width: min(100%, 15rem);
+}
+.inventory .toolbar input[type='search'] {
+  @apply bg-page-bg text-body-sm;
+}
+.inventory .master-table {
+  font-variant-numeric: tabular-nums;
+}
+.inventory .master-table td {
+  min-width: unset;
+}
+.inventory .master-table td:first-child {
+  min-width: 143px;
+}
+.inventory .master-table td:nth-child(2) {
+  min-width: 148px;
+}
+.inventory .master-table td:nth-child(3) {
+  min-width: 125px;
+}
+.inventory .master-table td:nth-child(4) {
+  min-width: 105px;
+}
+.inventory .master-table td:nth-child(6) {
+  min-width: 80px;
+}
+.inventory .master-table th {
+  white-space: normal;
+}
+.inventory .toolbar input[type='date'] {
+  @apply bg-page-bg rounded-md border border-border px-2 py-1.5 text-body-sm;
+}
+@media (max-width: 639px) {
+  .inventory .toolbar select {
+    max-width: 100%;
+  }
+}
+.inventory .master-table {
+  min-width: 1000px;
+}
+.inventory .master-table td:nth-child(8) {
+  min-width: 122px;
+}
+.inventory .master-table td:nth-child(5) {
+  min-width: 104px;
+}
+.inventory .toolbar label:has(input[type='search']) {
+  width: 18rem;
+}
+.inventory .toolbar label input[type='search'] {
+  width: 100%;
+}
+@media (max-width: 639px) {
+  .inventory .master-table {
+    min-width: 0;
+    display: block;
+  }
+  .inventory .master-table thead {
+    @apply sr-only;
+  }
+  .inventory .master-table tbody {
+    display: block;
+  }
+  .inventory .master-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .inventory .master-table tr td:nth-child(n) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .balances .master-table td:first-child {
+    grid-area: 1/1;
+  }
+  .balances .master-table td:nth-child(2) {
+    grid-area: 2/1/3/3;
+  }
+  .balances .master-table td:nth-child(3) {
+    grid-area: 3/1;
+    color: var(--color-text-secondary);
+  }
+  .balances .master-table td:nth-child(4) {
+    grid-area: 4/1;
+    text-align: left;
+  }
+  .balances .master-table td:nth-child(4):before {
+    content: 'Tồn · ';
+  }
+  .balances .master-table td:nth-child(5) {
+    grid-area: 5/1;
+    text-align: left;
+  }
+  .balances .master-table td:nth-child(5):before {
+    content: 'Tối thiểu · ';
+  }
+  .balances .master-table td:nth-child(6) {
+    grid-area: 4/2;
+    text-align: right;
+  }
+  .balances .master-table td:nth-child(7) {
+    grid-area: 1/2;
+    text-align: right;
+  }
+  .balances .master-table td:nth-child(8) {
+    grid-area: 6/1;
+    color: var(--color-text-secondary);
+  }
+  .balances .master-table td:nth-child(9) {
+    grid-area: 5/2/7/3;
+  }
+  .movement-log .master-table td:first-child {
+    grid-area: 2/1;
+  }
+  .movement-log .master-table td:nth-child(2) {
+    grid-area: 1/1;
+  }
+  .movement-log .master-table td:nth-child(3) {
+    grid-area: 3/1;
+  }
+  .movement-log .master-table td:nth-child(4) {
+    grid-area: 4/1;
+  }
+  .movement-log .master-table td:nth-child(5) {
+    grid-area: 1/2;
+  }
+  .movement-log .master-table td:nth-child(6) {
+    grid-area: 2/2;
+    text-align: right;
+  }
+  .movement-log .master-table td:nth-child(7) {
+    grid-area: 3/2;
+    text-align: right;
+  }
+  .movement-log .master-table td:nth-child(8) {
+    grid-area: 4/2;
+  }
+}

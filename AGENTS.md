@@ -31,3 +31,12 @@
 - Build, test và lint tương ứng phải đạt. Kiểm tra Compose khi thay đổi hạ tầng và migration trên PostgreSQL khi thay đổi schema.
 - CI chạy unit test và `integrationTest` cho backend. Trên Windows, kiểm tra dung lượng ổ C, vị trí Gradle/npm cache và Docker Engine trước khi xác minh local. Khi ổ C còn dưới 10 GB, hoãn build và tải dependency lớn.
 - Cập nhật tài liệu và ADR liên quan, kiểm tra diff đúng phạm vi và nêu rõ bước xác minh còn bị chặn.
+
+## AI Context Backup Integration
+
+Thư mục bộ nhớ trung tâm là `D:\AI-Context-Backup-v1.0\AI-Context-Backup`. Các đường dẫn dưới đây tính từ thư mục này.
+
+- Khi người dùng yêu cầu “Khởi tạo ngữ cảnh”, thực hiện `prompts/START_SESSION.md`.
+- Khi người dùng yêu cầu “Lưu phiên AI”, thực hiện `prompts/END_SESSION.md` và `docs/CONTEXT_UPDATE_WORKFLOW.md`.
+- Kiểm tra quyền truy cập trước khi ghi dữ liệu. Không tự commit, push, xóa lịch sử hoặc lưu thông tin xác thực.
+- Nếu không thể ghi trực tiếp vào bộ nhớ trung tâm, xuất nhật ký Markdown trong workspace hiện tại và báo đường dẫn cho người dùng.
