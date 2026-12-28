@@ -1,6 +1,6 @@
 import { inventory, reference } from '../mocks/inventory'
 import { ledger } from '../mocks/store'
-import { restInventory } from './inventory'
+import { restInventory, restDocuments } from './inventory'
 import type { Session } from './services'
 import {
   restCatalog,
@@ -37,6 +37,7 @@ export function masterServices(
     mode: source.mode,
     ...restCatalog(session),
     inventory: restInventory(session),
+    documents: restDocuments(session),
     reference: (id: string) => id,
     warehouses: restWarehouses(session),
     users: accounts,
@@ -55,4 +56,21 @@ export function masterServices(
       }),
   }
 }
-export const master = masterServices({ mode: 'preview' })
+export const preview =
+  import.meta.env.DEV && import.meta.env.VITE_DATA_MODE === 'preview'
+// A stale callback after logout must never start writing to preview storage.
+const signedOut = new Proxy({} as ReturnType<typeof masterServices>, {
+  get() {
+    throw new Error('Phiên đăng nhập đã kết thúc.')
+  },
+})
+export let master = preview ? masterServices({ mode: 'preview' }) : signedOut
+export let currentSession: (Session & { username: string }) | undefined
+export function activate(session: Session, username: string) {
+  currentSession = { ...session, username }
+  master = masterServices({ mode: 'rest', session })
+}
+export function clearSession() {
+  currentSession = undefined
+  master = signedOut
+}

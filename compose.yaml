@@ -27,6 +27,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-supplyflow}
+      SF_BOOTSTRAP_PASSWORD: ${SF_BOOTSTRAP_PASSWORD:-}
+      SF_SEED_SAMPLE: "${SF_SEED_SAMPLE:-false}"
       DB_USERNAME: supplyflow_runtime
       DB_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD in .env}
       SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-supplyflow}

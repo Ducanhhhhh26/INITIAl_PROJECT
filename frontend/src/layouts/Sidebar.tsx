@@ -1,4 +1,5 @@
 import { allowed, home } from '../routes/permissions'
+import { currentSession, preview } from '../api/master'
 import { actor } from '../mocks/store'
 import { Link, NavLink } from 'react-router-dom'
 import { Brand, Icon } from '../components/UI'
@@ -13,7 +14,7 @@ export function Sidebar({
   toggle: () => void
   close: () => void
 }) {
-  const user = actor()
+  const user = preview ? actor() : currentSession
   if (!user) return null
   const pages = workspacePages.filter((p) => allowed(p.path, user.role))
   return (
@@ -26,7 +27,7 @@ export function Sidebar({
       <div>
         <div className="h-16 px-4 border-b border-sidebar-border flex items-center justify-between gap-2">
           {!collapsed && (
-            <Link to={home(user.role)} onClick={close}>
+            <Link to={preview ? home(user.role) : '/products'} onClick={close}>
               <Brand />
             </Link>
           )}

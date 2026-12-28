@@ -1,8 +1,10 @@
-# SupplyFlow UI · Phase 1.3.1
+# SupplyFlow UI · REST tuần 3 và preview Phase 1.3.1
+
+Mặc định dùng REST cho login, logout, Product, SKU, Warehouse, User, tồn kho, phiếu nhập/xuất và biến động. MANAGER và STAFF dùng các kho được cấp. Ghi sổ chỉ khả dụng với bản nháp đã lưu, có dòng và không còn thay đổi. Xem [QA REST](../docs/testing/test-plan.md#qa-tuần-3). Xem [hướng dẫn](../README.md#chạy-week-2-trên-windows). Các bước demo và QA mock dưới đây chỉ áp dụng khi khởi động Vite với VITE_DATA_MODE=preview.
 
 Từ thư mục `frontend`, chạy `npm run dev` và mở [trang đăng nhập](http://localhost:5173/login). Dùng `trung.nguyen` và một chuỗi thử bất kỳ có ít nhất một ký tự khác khoảng trắng. Không nhập mật khẩu thật.
 
-Bản xem thử dùng dữ liệu mô phỏng cho cả đăng nhập và dashboard. Cờ trong sessionStorage chỉ duy trì điều hướng trong tab, không có giá trị xác thực. Không dùng bản này để bảo vệ dữ liệu. Khi tích hợp backend, thay phiên demo bằng API-001/002 và lấy tổng hợp từ API-034 trong `src/api/services.ts`. Backend xác thực và giới hạn quyền theo kho. Không lưu JWT vào sessionStorage.
+Bản xem thử dùng dữ liệu mô phỏng cho cả đăng nhập và dashboard. Cờ trong sessionStorage chỉ duy trì điều hướng trong tab, không có giá trị xác thực. Không dùng bản này để bảo vệ dữ liệu. Dashboard REST API-034 chưa triển khai. Backend xác thực và giới hạn quyền theo kho. Không lưu JWT vào sessionStorage.
 
 ## Đối chiếu [SupplyFlow Enterprise WMS](https://stitch.withgoogle.com/projects/589103091795619021)
 

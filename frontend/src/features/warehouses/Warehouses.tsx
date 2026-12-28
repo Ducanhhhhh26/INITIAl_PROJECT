@@ -13,19 +13,22 @@ import {
   usePage,
   useToast,
 } from '../master/Controls'
-const { warehouses, locationFor } = master
-const load = async () => ({ items: await collect(warehouses.list), users: [] })
+
+const load = async () => ({
+  items: await collect(master.warehouses.list),
+  users: [],
+})
 const loadAdmin = async () => {
   const [items, users] = await Promise.all([
-    collect(warehouses.list),
+    collect(master.warehouses.list),
     collect(master.users.list),
   ])
   return { items, users }
 }
 const status = (w: Warehouse) =>
-  locationFor(w.id).active === undefined
+  master.locationFor(w.id).active === undefined
     ? '—'
-    : locationFor(w.id).active
+    : master.locationFor(w.id).active
       ? 'Đang hoạt động'
       : 'Ngừng hoạt động'
 export function Warehouses({ admin }: { admin: boolean }) {
@@ -36,7 +39,7 @@ export function Warehouses({ admin }: { admin: boolean }) {
   const [editor, edit] = useState<Warehouse | 'new'>()
   const { toast, notify } = useToast()
   const rows = (data?.items ?? []).filter((w) => {
-    const { address, code } = locationFor(w.id)
+    const { address, code } = master.locationFor(w.id)
     return (
       (!filter || status(w) === filter) &&
       [w.name, code, address, w.id].some((s) =>
@@ -99,7 +102,7 @@ export function Warehouses({ admin }: { admin: boolean }) {
                 key={w.id}
                 className={w.id === selected?.id ? 'bg-primary-tint/50' : ''}
               >
-                <td>{locationFor(w.id).code}</td>
+                <td>{master.locationFor(w.id).code}</td>
                 <td>
                   <button
                     className="text-left text-label-lg hover:text-primary"
@@ -109,12 +112,12 @@ export function Warehouses({ admin }: { admin: boolean }) {
                   </button>
                 </td>
                 <td className="text-text-secondary">
-                  {locationFor(w.id).address}
+                  {master.locationFor(w.id).address}
                 </td>
                 <td>
                   <span
                     className={
-                      locationFor(w.id).active
+                      master.locationFor(w.id).active
                         ? 'badge bg-success-tint text-on-success-tint'
                         : 'badge bg-surface-subtle text-text-secondary'
                     }
@@ -136,7 +139,7 @@ export function Warehouses({ admin }: { admin: boolean }) {
           <aside className="panel p-5 grid gap-4 break-words scroll-mt-20">
             <div className="flex justify-between gap-2 items-center flex-wrap">
               <span className="font-mono text-mono-sm break-all">
-                {locationFor(selected.id).code}
+                {master.locationFor(selected.id).code}
               </span>
               <span className="text-label-md text-text-secondary">
                 {status(selected)}
@@ -146,7 +149,7 @@ export function Warehouses({ admin }: { admin: boolean }) {
               <div className="min-w-0">
                 <h2 className="text-title-md">{selected.name}</h2>
                 <p className="text-text-secondary text-body-sm">
-                  {locationFor(selected.id).address}
+                  {master.locationFor(selected.id).address}
                 </p>
               </div>
               {admin && (
@@ -191,8 +194,8 @@ export function Warehouses({ admin }: { admin: boolean }) {
             const name = String(form.get('name'))
             const row =
               editor === 'new'
-                ? await warehouses.create({ name })
-                : await warehouses.update(editor.id, {
+                ? await master.warehouses.create({ name })
+                : await master.warehouses.update(editor.id, {
                     name,
                     version: editor.version,
                   })

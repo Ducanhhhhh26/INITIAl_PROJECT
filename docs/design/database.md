@@ -1,6 +1,6 @@
 # SF-003 · Thiết kế PostgreSQL
 
-**Đề xuất 1.0** theo [SRS mục 10, 14 và 15](../business/SRS.md#10-business-rules). Xem [SDD](SDD.md) cho quyền sở hữu module và [API](api.md) cho DTO. Đây là đặc tả logic và vật lý dự kiến, chưa có migration nghiệp vụ.
+**Đề xuất 1.0** theo [SRS mục 10, 14 và 15](../business/SRS.md#10-business-rules). Xem [SDD](SDD.md) cho quyền sở hữu module và [API](api.md) cho DTO. V1–V4 đã triển khai. V5 đã áp dụng trên dev sau khi kiểm chứng trên PostgreSQL 17 độc lập.
 
 Giữ 12 bảng dự kiến. Thêm skus để mô hình hóa nhiều mã hàng trên một Product theo DR-002 và auth_sessions để kết thúc đúng phiên theo FR-001. Không cần bảng dashboard, trạng thái, vai trò, idempotency hay bảng nhận hàng riêng. Một PO đã nhận liên kết qua khóa duy nhất trên phiếu nhập.
 
@@ -255,9 +255,10 @@ Giữ V1__initialize_schema_history.sql và flyway_schema_history. Dự kiến c
 
 | Phiên bản dự kiến | Phạm vi |
 | --- | --- |
-| V2 | users, warehouses, user_warehouses, auth_sessions, products, skus và audit_logs để các thao tác P0 có thể ghi audit |
-| V3 | inventory_balances, stock_documents, stock_document_items, stock_movements cho nhập xuất trực tiếp |
-| V4 | suppliers, purchase_orders, purchase_order_items, bổ sung hai cột FK nguồn PO nullable và UQ, CHECK liên quan trên phiếu và dòng. Dữ liệu trực tiếp cũ giữ NULL |
+| V2 đã áp dụng | users, warehouses, user_warehouses, auth_sessions |
+| V3 đã áp dụng | products, skus, audit_logs và quyền ghi danh mục. Runtime chỉ INSERT audit |
+| V4 đã áp dụng | inventory_balances, stock_documents, stock_document_items, stock_movements cho nhập xuất trực tiếp |
+| V5 đã áp dụng trên dev | suppliers, purchase_orders, purchase_order_items, bổ sung hai cột FK nguồn PO nullable và UQ, CHECK liên quan trên phiếu và dòng. Dữ liệu trực tiếp cũ giữ NULL |
 
 Dùng `V<n>__<description>.sql` trong thư mục db/migration của backend, không sửa migration đã áp dụng. Flyway chạy bằng supplyflow_migrator, Hibernate ddl-auto validate. Mỗi migration cấp quyền theo đối tượng cho supplyflow_runtime. Chỉ SELECT và INSERT cho movement và audit, thêm UPDATE cho bản ghi có thể sửa. Chỉ cấp DELETE nơi cần thay thế dòng DRAFT hoặc gỡ user_warehouses. Không cấp DDL cho runtime. Tài khoản quản trị chỉ phục vụ khởi tạo và bảo trì.
 
@@ -265,4 +266,12 @@ Trước phát hành, kiểm thử từ database trống và từ phiên bản t
 
 ## FR-015 · Triển khai sau Phase 1.3.1
 
-Khi triển khai backend, dùng migration mới thêm skus.barcode nullable và ràng buộc duy nhất cho giá trị có mã. Dữ liệu cũ để NULL. Service trim trước khi ghi và quy đổi chuỗi rỗng thành NULL. Không ép kiểu số, không sao chép barcode vào movement, không lưu tệp nhập. Phase này không chạy migration.
+V3 đã thêm skus.barcode nullable và ràng buộc duy nhất cho giá trị có mã. Dữ liệu cũ để NULL. Service trim trước khi ghi và quy đổi chuỗi rỗng thành NULL. Không ép kiểu số, không sao chép barcode vào movement, không lưu tệp nhập.
+
+### V4 đã kiểm chứng trên PostgreSQL 17
+
+[Migration V4](../../backend/src/main/resources/db/migration/V4__inventory_and_stock.sql) giữ PK ghép trên balance, UQ (stock_document_id, sku_id) trên dòng trực tiếp và UQ stock_document_item_id trên movement. Tồn và ngưỡng nằm trong miền 0 đến 9007199254740991. Số lượng dòng và movement từ 1 đến giới hạn đó. Thời điểm, người ghi, kho và SKU truy xuất qua dòng và header. Version và updated_at nằm trên header và balance. DRAFT thay toàn bộ dòng dưới khóa header.
+
+Runtime chỉ SELECT và INSERT movement, có thể thay dòng DRAFT bằng DELETE và INSERT, chỉ UPDATE các cột chỉ định trên header và balance. Kiểm tra trạng thái và cấm thay đổi POSTED thuộc service. Migrator sở hữu bảng. Chưa có cột nguồn PO. SKU được khóa FOR SHARE trong lúc ghi. Thay đổi mã hoặc đơn vị cần khóa SKU FOR UPDATE và kiểm tra balance đã có giao dịch kể cả khi tồn về 0.
+
+V5 giữ khóa duy nhất trên purchase_order_id của phiếu và purchase_order_item_id của dòng. Hai khóa ngoại cho phép NULL để bảo toàn chứng từ trực tiếp. Mỗi SKU chỉ xuất hiện một lần trên một PO. Runtime không có quyền xóa PO hay nhà cung cấp. Chỉ thay dòng trong DRAFT qua service.

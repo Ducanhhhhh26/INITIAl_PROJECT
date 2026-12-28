@@ -229,7 +229,7 @@ Một tiến trình và database chung giúp ghi sổ nguyên tử, đổi lại
 
 ## 9. Điểm cần xác nhận
 
-Theo [SRS mục 18](../business/SRS.md#18-assumptions-and-open-questions), JWT đã được chỉ định cho SF-003. Cơ chế phiên, chính sách quyền và thời điểm thu hồi vẫn cần chốt (OQ-001). Các thiết kế về mã SKU, số lượng, ngưỡng, duyệt PO, retry, audit, xóa danh mục, P1 và dòng trống hoặc trùng đều là đề xuất theo OQ-002 đến OQ-009. Chưa có quyền hay quy trình khởi tạo ADMIN đầu tiên trong SRS. Đề xuất quản trị viên môi trường cấp riêng qua quy trình vận hành được phê duyệt, không mở đăng ký công khai. Nếu không chốt cách cấp ngưỡng, FR-005 chỉ kiểm thử được bằng dữ liệu ngưỡng chuẩn bị sẵn.
+Theo [SRS mục 18](../business/SRS.md#18-assumptions-and-open-questions), JWT đã được chỉ định cho SF-003. Cơ chế phiên, chính sách quyền và thời điểm thu hồi vẫn cần chốt (OQ-001). OQ-004 và OQ-009 đã chốt. Duyệt PO cần MANAGER khác người lập trong cùng phạm vi kho. API PO từ chối dòng trùng SKU. Chưa có quyền hay quy trình khởi tạo ADMIN đầu tiên trong SRS. Đề xuất quản trị viên môi trường cấp riêng qua quy trình vận hành được phê duyệt, không mở đăng ký công khai. Nếu không chốt cách cấp ngưỡng, FR-005 chỉ kiểm thử được bằng dữ liệu ngưỡng chuẩn bị sẵn.
 
 ## Phase 1.3.1 · Nhập hàng hóa vào DRAFT
 
@@ -238,3 +238,9 @@ Theo [SRS mục 18](../business/SRS.md#18-assumptions-and-open-questions), JWT �
 3. InventoryImportPanel đọc File tại máy. CSV theo dõi dấu nháy và dòng vật lý. XLSX dùng fflate 0.8.4 (MIT) giải nén có giới hạn, DOMParser đọc workbook, quan hệ nội bộ, chuỗi dùng chung và sheet đầu. Không chạy công thức, macro hay tải liên kết. Bỏ kết quả đọc cũ khi hủy hoặc đổi tệp.
 4. draft.ts kiểm tra quyền, phiên bản và trạng thái, tra mã, gộp theo skuId, so tồn từng kho sau cộng dồn. Preview độc lập. Khi xác nhận, khóa thao tác lặp, tính lại từ dữ liệu mới nhất và so ID, phiên bản SKU với preview. Chỉ sau đó thay items một lần. Phiếu lưu theo người dùng trong store của tab. Không lưu nội dung tệp.
 5. API-018/021 là điểm tích hợp dự kiến. API-022 vẫn phải kiểm tra quyền, version, trạng thái và tồn trong transaction theo ADR 0003. Frontend 1.3.1 không triển khai ghi sổ.
+
+## Tuần 3 · Luồng trực tiếp trên REST
+
+UI chọn adapter theo chế độ từ đầu phiên. Các trang tồn và lịch sử tải dữ liệu theo trang trong phạm vi được cấp. StockInput dùng danh mục REST, kiểm tra barcode qua API-011 và đọc lại dữ liệu trước khi hợp nhất tệp. Lưu nháp qua API-018/021. Mở nháp và đối chiếu nguồn qua API-020. Chỉ sau xác nhận mới gửi version đến API-022. Sau thành công, tải lại tồn và nháp. Khi mở lịch sử, đọc API-023 mới.
+
+Stock khóa header trước khi thay dòng hay ghi sổ. Catalog kiểm tra SKU dưới khóa chia sẻ. Inventory cập nhật từng cặp theo thứ tự SKU, trong transaction của Stock. Stock ghi movement từng dòng rồi cập nhật header và gọi Changes với kho, actor và ID phiếu. Lỗi bất kỳ hủy toàn bộ giao dịch. Không gọi dịch vụ mạng trong transaction. Xem [V4](database.md) và [kết quả thử cạnh tranh](../reports/week3-inventory-report.md).

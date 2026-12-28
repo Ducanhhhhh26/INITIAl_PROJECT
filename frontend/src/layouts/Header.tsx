@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Icon, Select } from '../components/UI'
+import { currentSession, preview } from '../api/master'
 import { profile as getProfile } from '../mocks/account'
 import { warehouseOptions } from '../mocks/dashboard'
 import type { Scope } from './AppLayout'
@@ -17,7 +18,15 @@ export function Header({
   warehouse,
   setWarehouse,
 }: Props) {
-  const account = getProfile()
+  const account = currentSession
+    ? {
+        initials: currentSession.username.slice(0, 2).toUpperCase(),
+        name: currentSession.username,
+        role: currentSession.role,
+        roleLabel: currentSession.role,
+        email: currentSession.userId,
+      }
+    : getProfile()
   const [expanded, setExpanded] = useState(false)
   const profile = useRef<HTMLDialogElement>(null)
   return (
@@ -47,16 +56,21 @@ export function Header({
         </div>
       </div>
       <div className="flex items-center gap-4 shrink-0">
-        <div className="hidden sm:flex items-center gap-1">
-          <Icon name="warehouse" className="text-[18px] text-text-secondary" />
-          <Select
-            compact
-            aria-label="Phạm vi kho hàng"
-            options={warehouseOptions(true)}
-            value={warehouse}
-            onChange={(e) => setWarehouse(e.target.value)}
-          />
-        </div>
+        {preview && (
+          <div className="hidden sm:flex items-center gap-1">
+            <Icon
+              name="warehouse"
+              className="text-[18px] text-text-secondary"
+            />
+            <Select
+              compact
+              aria-label="Phạm vi kho hàng"
+              options={warehouseOptions(true)}
+              value={warehouse}
+              onChange={(e) => setWarehouse(e.target.value)}
+            />
+          </div>
+        )}
         <div
           className="relative"
           onBlur={(e) => {

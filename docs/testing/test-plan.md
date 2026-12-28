@@ -18,3 +18,32 @@ Trước nghiệm thu, xác nhận các OQ liên quan, kiểm tra kết quả bu
 ## Phase 1.3.1 · Frontend mock
 
 Dùng Chromium, Vite dev và tab mới cho từng bộ. Chạy qa/check-input.mjs theo frontend/README.md, sau đó qa/index.html cho cả 10 nhóm ở 1440, 768, 390 và 320 px. Đối chiếu dòng, số lượng, kho, quyền, trạng thái, tồn và movement trước/sau. Không dùng mật khẩu hay dữ liệu thật. Kiểm tra riêng USB bằng máy quét có hậu tố Enter và tem đã ánh xạ. Kết quả mô phỏng không xác nhận phần cứng. Ghi sổ và transaction cần nghiệm thu riêng với luồng ghi sổ.
+
+## QA tuần 3
+
+Dùng Java 21, Gradle Wrapper, Docker Engine, Node 22, Chrome và playwright-core có sẵn. Với Windows, kiểm tra dung lượng ổ C và cache trước khi chạy. Chạy từ thư mục gốc. Không cần seed hay khởi động PostgreSQL dev. Cổng 5173 và 8189 cần trống.
+
+```powershell
+$env:Path = 'D:\DevCache\sf-node22\node_modules\node-win-x64\bin;' + $env:Path
+$env:NODE_PATH = 'D:\DevCache\sfqa\node_modules'
+$env:CHROME = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+Set-Location backend
+.\gradlew.bat clean build test integrationTest
+.\gradlew.bat chromeStockQa
+Set-Location ../frontend
+npm.cmd run build
+node node_modules/typescript/bin/tsc --noEmit
+npm.cmd run lint
+npm.cmd run format:check
+node --experimental-strip-types --test qa/barcode.test.mjs
+```
+
+chromeStockQa dùng PostgreSQL Testcontainers riêng, mật khẩu ngẫu nhiên trong tiến trình, chạy JAR và Vite thật. week2.mjs tạo kho, SKU, nhân viên. week3.mjs kiểm tra nhập, xuất, phạm vi kho và tra cứu nguồn. PostgresIntegrationTest kiểm tra audit và rollback. Runner khởi động lại JAR trên cùng PostgreSQL rồi chạy lại các kịch bản ở chế độ SF_RECHECK. Không chạy trực tiếp với dev. Với preview, mở Vite bằng VITE_DATA_MODE=preview, chạy node qa/check-input.mjs rồi các nhóm tại qa/index.html theo frontend/README.md.
+
+## QA tuần 4
+
+chromeStockQa chạy thêm qa/week4.mjs trên cùng Testcontainers. Kịch bản cấp kho chung cho hai MANAGER trong QA, tạo supplier và PO, duyệt, nhận bằng STAFF rồi xác minh tồn sau restart. PostgresIntegrationTest.purchaseReceiptIsAtomicAndUnique kiểm tra rollback, tranh chấp và phân quyền. OrderInputTest kiểm tra số lẻ và ID dòng lặp.
+
+## QA tuần 5
+
+Dùng cùng lệnh chromeStockQa ở trên. Trong PostgreSQL độc lập, kiểm tra kho Hà Nội, barcode 00001. Nhận đủ PO 100, nhập trực tiếp 50, xuất 30. Trước và sau restart, tồn phải là 120, tổng có dấu là 120, có đúng 3 phiếu POSTED và 3 movement. Chỉ một phiếu liên kết PO. Kiểm tra 3 sự kiện STOCK_POSTED cùng actor và kho với chứng từ, 1 PO_RECEIVED. Không cộng thêm 100 từ header PO. Kiểm tra OQ-004 và OQ-009 qua purchaseReceiptIsAtomicAndUnique.

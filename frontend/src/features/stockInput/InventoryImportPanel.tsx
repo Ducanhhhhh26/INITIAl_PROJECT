@@ -10,7 +10,7 @@ export function InventoryImportPanel({
   apply,
 }: {
   doc: Draft
-  apply: (rows: InputRow[], signature: string) => boolean
+  apply: (rows: InputRow[], signature: string) => Promise<boolean>
 }) {
   const [batch, setBatch] = useState<Batch>(),
     [file, setFile] = useState<File>(),
@@ -165,10 +165,10 @@ export function InventoryImportPanel({
           <button
             className="primary disabled:opacity-50"
             disabled={!batch || !!data?.errors.length}
-            onClick={() => {
+            onClick={async () => {
               if (locked.current || !batch || batch.data.errors.length) return
               locked.current = true
-              if (apply(batch.rows, batch.data.signature)) clear()
+              if (await apply(batch.rows, batch.data.signature)) clear()
               else {
                 setBatch(undefined)
                 setError('Hãy kiểm tra lại và chọn tệp lần nữa.')

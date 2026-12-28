@@ -19,8 +19,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         WebRequest request
     ) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-            HttpStatus.BAD_REQUEST, "Request validation failed."
+            HttpStatus.UNPROCESSABLE_ENTITY, "Request validation failed."
         );
-        return handleExceptionInternal(exception, problem, headers, status, request);
+        return handleExceptionInternal(exception, problem, headers, HttpStatus.UNPROCESSABLE_ENTITY, request);
+    }
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
+    public ResponseEntity<?> duplicate(org.springframework.dao.DuplicateKeyException error) {
+        String message=String.valueOf(error.getMostSpecificCause().getMessage());
+        String code=message.contains("users_username_key")?"DUPLICATE_USERNAME":
+            message.contains("skus_barcode_key")?"DUPLICATE_BARCODE":
+            message.contains("skus_code_key")?"DUPLICATE_SKU":"CONFLICT";
+        return ResponseEntity.status(409).body(java.util.Map.of("code",code));
+    }
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(org.springframework.dao.DataAccessException.class)
+    public ResponseEntity<ProblemDetail> persistenceError() {
+        return ResponseEntity.internalServerError().body(ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR));
     }
 }

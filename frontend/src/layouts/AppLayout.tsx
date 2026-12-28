@@ -1,3 +1,4 @@
+import { preview } from '../api/master'
 import { useStore } from '../mocks/store'
 import { warehouseOptions, periods, units } from '../mocks/dashboard'
 import { useRef, useState } from 'react'
@@ -23,9 +24,10 @@ export function AppLayout({ onLogout }: { onLogout: () => void }) {
   const [collapsed, setCollapsed] = useState(false)
   useStore()
   const [selected, setWarehouse] = useState('all')
-  const warehouse = warehouseOptions().some((o) => o.value === selected)
-    ? selected
-    : 'all'
+  const warehouse =
+    !preview || warehouseOptions().some((o) => o.value === selected)
+      ? selected
+      : 'all'
   const { pathname } = useLocation()
   const page = workspacePages.find((page) => page.path === pathname)
   const close = () => drawer.current?.close()
@@ -62,6 +64,7 @@ export function AppLayout({ onLogout }: { onLogout: () => void }) {
           setWarehouse={setWarehouse}
         />
         <main className="flex-1 p-4 sm:p-gutter-lg flex flex-col gap-gutter-lg max-w-[1440px] w-full mx-auto">
+          {preview && <small>Preview · Dữ liệu mô phỏng</small>}
           <Outlet
             context={
               {

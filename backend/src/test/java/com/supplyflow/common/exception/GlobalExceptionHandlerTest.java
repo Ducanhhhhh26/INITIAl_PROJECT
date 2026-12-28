@@ -14,7 +14,7 @@ import static org.mockito.Mockito.mock;
 class GlobalExceptionHandlerTest {
 
     @Test
-    void invalidRequestReturnsBadRequestWithSafeDetail() {
+    void invalidRequestReturnsUnprocessableEntityWithSafeDetail() {
         var handler = new GlobalExceptionHandler();
         var response = handler.handleMethodArgumentNotValid(
             mock(MethodArgumentNotValidException.class),
@@ -23,7 +23,7 @@ class GlobalExceptionHandlerTest {
             new ServletWebRequest(new MockHttpServletRequest())
         );
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(response.getBody()).isInstanceOfSatisfying(ProblemDetail.class, problem ->
             assertThat(problem.getDetail()).isEqualTo("Request validation failed.")
         );

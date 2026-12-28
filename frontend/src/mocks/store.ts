@@ -14,7 +14,7 @@ const initial = {
   drafts: [] as (StockDocument & { owner: string })[],
 }
 const key = 'supplyflow.master.v1'
-const dev = import.meta.env.DEV
+const dev = import.meta.env.DEV && import.meta.env.VITE_DATA_MODE === 'preview'
 let db: typeof initial = structuredClone(initial)
 if (dev) {
   const saved = sessionStorage.getItem(key)

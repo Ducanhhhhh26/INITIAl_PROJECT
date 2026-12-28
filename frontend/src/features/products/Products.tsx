@@ -14,11 +14,11 @@ import {
   usePage,
   useToast,
 } from '../master/Controls'
-const { products, skus, productCode, hasHistory } = master
+
 async function load() {
   const [items, variants] = await Promise.all([
-    collect(products.list),
-    collect(skus.list),
+    collect(master.products.list),
+    collect(master.skus.list),
   ])
   return { items, variants }
 }
@@ -43,8 +43,11 @@ function ProductEditor({
         submit={async (data) => {
           const name = String(data.get('name'))
           const result = row
-            ? await products.update(row.id, { name, version: row.version })
-            : await products.create({ name })
+            ? await master.products.update(row.id, {
+                name,
+                version: row.version,
+              })
+            : await master.products.create({ name })
           saved(result.id)
         }}
       >
@@ -67,8 +70,11 @@ function ProductEditor({
                 unit: String(data.get('unit')),
               }
               if (row)
-                await skus.update(row.id, { ...body, version: row.version })
-              else await skus.create({ ...body, productId: product.id })
+                await master.skus.update(row.id, {
+                  ...body,
+                  version: row.version,
+                })
+              else await master.skus.create({ ...body, productId: product.id })
               saved(product.id)
             }
       }
@@ -78,13 +84,13 @@ function ProductEditor({
         name="code"
         label="Mã SKU *"
         value={row?.code}
-        readOnly={view || !!(row && hasHistory(row.id))}
+        readOnly={view || !!(row && master.hasHistory(row.id))}
       />
       <Field
         name="unit"
         label="Đơn vị tính *"
         value={row?.unit}
-        readOnly={view || !!(row && hasHistory(row.id))}
+        readOnly={view || !!(row && master.hasHistory(row.id))}
       />
       <Field
         name="barcode"
@@ -93,7 +99,7 @@ function ProductEditor({
         readOnly={view}
       />
       {view && row?.barcode && <BarcodeLabel value={row.barcode} />}
-      {row && hasHistory(row.id) && (
+      {row && master.hasHistory(row.id) && (
         <p>SKU đã phát sinh giao dịch. Giữ nguyên mã và đơn vị tính.</p>
       )}
     </Modal>
@@ -140,7 +146,7 @@ function Variants({
       <header className="border-b border-border p-5 flex items-center justify-between">
         <div className="min-w-0">
           <span className="font-mono text-mono-sm text-text-secondary">
-            {productCode(product.id)}
+            {master.productCode(product.id)}
           </span>
           <h2 className="text-title-md mt-1">{product.name}</h2>
         </div>
@@ -204,7 +210,7 @@ function Variants({
                   </span>
                 )}
                 {row.unit}
-                {hasHistory(row.id) && ' · Đã giao dịch'}
+                {master.hasHistory(row.id) && ' · Đã giao dịch'}
               </p>
             </div>
             {admin && (
@@ -252,7 +258,7 @@ export function Products({ admin }: { admin: boolean }) {
       [
         p.name,
         p.id,
-        productCode(p.id),
+        master.productCode(p.id),
         ...group.flatMap((s) => [s.code, s.barcode ?? '']),
       ].some((s) => s.toLowerCase().includes(q.trim().toLowerCase()))
     )
@@ -310,7 +316,7 @@ export function Products({ admin }: { admin: boolean }) {
                     row.id === selected?.id ? 'bg-primary-tint/50' : ''
                   }
                 >
-                  <td title={row.id}>{productCode(row.id)}</td>
+                  <td title={row.id}>{master.productCode(row.id)}</td>
                   <td>
                     <button
                       className="text-left text-label-lg hover:text-primary"

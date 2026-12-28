@@ -9,7 +9,18 @@ import {
 } from '../../mocks/store'
 import { locationFor } from '../../mocks/catalog'
 
+import type { Balance } from '../../api/inventory'
+import type { Warehouse, Product } from '../../api/catalog'
+export type RemoteData = {
+  skus: Sku[]
+  warehouses: Warehouse[]
+  products: Product[]
+  balances: Balance[]
+  drafts: StockDocument[]
+}
 export type Draft = Omit<StockDocument, 'status'> & {
+  remote?: RemoteData
+  persisted?: boolean
   owner: string
   status: StockDocument['status'] | 'CANCELLED'
 }
@@ -20,12 +31,17 @@ export type InputRow = {
   quantity: string
   error?: string
 }
-export function start(direction: Direction, warehouseId: string): Draft {
+export function start(
+  direction: Direction,
+  warehouseId: string,
+  remote?: RemoteData,
+): Draft {
   return {
     id: crypto.randomUUID(),
     direction,
     warehouseId,
-    owner: actor()?.id ?? '',
+    remote,
+    owner: remote ? '' : (actor()?.id ?? ''),
     version: 0,
     status: 'DRAFT',
     items: [],
@@ -38,6 +54,15 @@ export const sites = () =>
     (w) => w.active !== false && locationFor(w.id).active,
   )
 export function guard(doc: Draft) {
+  if (doc.remote) {
+    if (
+      doc.status !== 'DRAFT' ||
+      doc.purchaseOrderId ||
+      !doc.remote.warehouses.some((w) => w.id === doc.warehouseId)
+    )
+      throw Error('Phiếu hoặc kho không hợp lệ.')
+    return
+  }
   const user = actor()
   if (
     !user ||
@@ -65,17 +90,17 @@ export function guard(doc: Draft) {
   if (import.meta.env.DEV && Number(sessionStorage.getItem('sf.fault')))
     throw Error('Lỗi tra cứu. Vui lòng thử lại.')
 }
-export function available(warehouseId: string) {
+export function available(warehouseId: string, remote?: RemoteData) {
   return new Map(
-    ledger.balances
+    (remote?.balances ?? ledger.balances)
       .filter((b) => b.warehouseId === warehouseId)
       .map((b) => [b.skuId, b.onHand]),
   )
 }
-function lookup() {
+function lookup(remote?: RemoteData) {
   const codes = new Map<string, Sku>(),
     bars = new Map<string, Sku | null>()
-  for (const s of snapshot().skus) {
+  for (const s of remote?.skus ?? snapshot().skus) {
     codes.set(s.code, s)
     if (s.barcode) bars.set(s.barcode, bars.has(s.barcode) ? null : s)
   }
@@ -121,8 +146,8 @@ function check(
 }
 export function validate(doc: Draft) {
   guard(doc)
-  const stock = available(doc.warehouseId),
-    byId = new Map(snapshot().skus.map((s) => [s.id, s]))
+  const stock = available(doc.warehouseId, doc.remote),
+    byId = new Map((doc.remote?.skus ?? snapshot().skus).map((s) => [s.id, s]))
   for (const item of doc.items) {
     const error = check(doc, byId.get(item.skuId), item.quantity, stock)
     if (error) throw Error(error)
@@ -134,8 +159,8 @@ export function validate(doc: Draft) {
 export function preview(doc: Draft, rows: InputRow[]) {
   validate(doc)
   if (!rows.length) throw Error('Không có dòng dữ liệu.')
-  const find = lookup(),
-    stock = available(doc.warehouseId)
+  const find = lookup(doc.remote),
+    stock = available(doc.warehouseId, doc.remote)
   const items = new Map(doc.items.map((i) => [i.skuId, i]))
   const groups = new Map<
     string,
@@ -197,6 +222,7 @@ export function merge(doc: Draft, rows: InputRow[], expected?: string): Draft {
   return { ...doc, items: next.items }
 }
 export function save(doc: Draft) {
+  if (doc.remote) throw Error('Chỉ lưu nháp qua API.')
   validate(doc)
   const next = { ...doc, status: 'DRAFT' as const, version: doc.version + 1 }
   commit({

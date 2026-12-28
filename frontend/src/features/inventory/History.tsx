@@ -41,21 +41,29 @@ function Source({ row }: { row: HistoryRow }) {
       </div>
       <div className="grid gap-2 rounded-md bg-page-bg p-4">
         <strong>{row.product}</strong>
-        <span className="font-mono text-mono-sm">{row.sku}</span>
+        <span className="font-mono text-mono-sm break-all">{row.sku}</span>
         <span>
           {data.direction === 'IN' ? '+' : '−'}
           {number(item.quantity)} {row.unit} · Đã ghi sổ
         </span>
       </div>
       <dl className="grid gap-1 text-body-sm">
+        {row.postedBy && (
+          <>
+            <dt>Người ghi sổ</dt>
+            <dd className="break-all">{row.postedBy}</dd>
+          </>
+        )}
         <dt>Mã phiếu nguồn</dt>
-        <dd className="font-mono text-mono-sm">{data.id}</dd>
+        <dd className="font-mono text-mono-sm break-all">{data.id}</dd>
         <dt>Mã dòng phiếu</dt>
-        <dd className="font-mono text-mono-sm">{item.id}</dd>
+        <dd className="font-mono text-mono-sm break-all">{item.id}</dd>
         {data.purchaseOrderId && (
           <>
             <dt>Đơn mua hàng liên quan</dt>
-            <dd className="font-mono text-mono-sm">{data.purchaseOrderId}</dd>
+            <dd className="font-mono text-mono-sm break-all">
+              {data.purchaseOrderId}
+            </dd>
           </>
         )}
       </dl>
@@ -196,7 +204,7 @@ export function History({
                 </button>
               </td>
               <td>{row.warehouse}</td>
-              <td className="font-mono text-mono-sm">{row.sku}</td>
+              <td className="font-mono text-mono-sm break-all">{row.sku}</td>
               <td>
                 <span
                   className={

@@ -15,11 +15,11 @@ import {
   useToast,
 } from '../master/Controls'
 import { roles } from '../../mocks/catalog'
-const { users, warehouses } = master
+
 async function load() {
   const [items, locations] = await Promise.all([
-    collect(users.list),
-    collect(warehouses.list),
+    collect(master.users.list),
+    collect(master.warehouses.list),
   ])
   return { items, locations }
 }
@@ -61,7 +61,7 @@ function UserEditor({
           : async (data) => {
               const warehouseIds = data.getAll('warehouseIds').map(String)
               if (row)
-                await users.update(row.id, {
+                await master.users.update(row.id, {
                   role,
                   warehouseIds,
                   locked: data.has('locked'),
@@ -135,11 +135,12 @@ function UserEditor({
         </label>
       ) : master.mode === 'rest' ? (
         <label>
-          Mật khẩu ban đầu *
+          Mật khẩu ban đầu * (từ 12 ký tự, tối đa 72 byte)
           <input
             className="field"
             type="password"
             name="password"
+            minLength={12}
             autoComplete="new-password"
             required
           />

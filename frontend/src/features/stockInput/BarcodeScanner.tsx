@@ -1,4 +1,8 @@
-﻿export function BarcodeScanner({ scan }: { scan: (value: string) => void }) {
+﻿export function BarcodeScanner({
+  scan,
+}: {
+  scan: (value: string) => Promise<boolean>
+}) {
   return (
     <label className="block">
       Mã vạch
@@ -7,12 +11,17 @@
         autoFocus
         autoComplete="off"
         placeholder="Quét hoặc nhập rồi nhấn Enter"
-        onKeyDown={(e) => {
+        onKeyDown={async (e) => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.repeat) return
           e.preventDefault()
           const value = e.currentTarget.value.trim()
-          e.currentTarget.value = ''
-          scan(value)
+          const field = e.currentTarget
+          if (await scan(value)) field.value = ''
+          if (document.activeElement !== field)
+            requestAnimationFrame(() => {
+              field.focus()
+              field.select()
+            })
         }}
       />
     </label>
