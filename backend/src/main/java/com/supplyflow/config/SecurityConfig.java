@@ -36,6 +36,13 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE,"/api/v1/sessions/current").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/products","/api/v1/skus","/api/v1/warehouses","/api/v1/warehouses/*")
                     .hasAnyRole("ADMIN","MANAGER","STAFF")
+                .requestMatchers(HttpMethod.GET,"/api/v1/suppliers").hasAnyRole("ADMIN","MANAGER")
+                .requestMatchers("/api/v1/suppliers/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET,"/api/v1/purchase-orders/**").hasAnyRole("MANAGER","STAFF")
+                .requestMatchers(HttpMethod.POST,"/api/v1/purchase-orders/*/receipts").hasAnyRole("MANAGER","STAFF")
+                .requestMatchers("/api/v1/purchase-orders/**").hasRole("MANAGER")
+                .requestMatchers("/api/v1/inventory-balances","/api/v1/stock-documents/**","/api/v1/stock-movements")
+                    .hasAnyRole("MANAGER","STAFF")
                 .requestMatchers("/api/v1/users/**","/api/v1/products/**","/api/v1/skus/**","/api/v1/warehouses/**")
                     .hasRole("ADMIN")
                 .anyRequest().denyAll();

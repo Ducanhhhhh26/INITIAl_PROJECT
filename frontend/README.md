@@ -1,6 +1,6 @@
-# SupplyFlow UI · REST tuần 2 và preview Phase 1.3.1
+# SupplyFlow UI · REST tuần 3 và preview Phase 1.3.1
 
-Mặc định dùng REST cho login, logout, Product, SKU, Warehouse và User. Xem [hướng dẫn](../README.md#chạy-week-2-trên-windows). Các bước demo và QA mock dưới đây chỉ áp dụng khi khởi động Vite với VITE_DATA_MODE=preview.
+Mặc định dùng REST cho login, logout, Product, SKU, Warehouse, User, tồn kho, phiếu nhập/xuất và biến động. MANAGER và STAFF dùng các kho được cấp. Ghi sổ chỉ khả dụng với bản nháp đã lưu, có dòng và không còn thay đổi. Xem [QA REST](../docs/testing/test-plan.md#qa-tuần-3). Xem [hướng dẫn](../README.md#chạy-week-2-trên-windows). Các bước demo và QA mock dưới đây chỉ áp dụng khi khởi động Vite với VITE_DATA_MODE=preview.
 
 Từ thư mục `frontend`, chạy `npm run dev` và mở [trang đăng nhập](http://localhost:5173/login). Dùng `trung.nguyen` và một chuỗi thử bất kỳ có ít nhất một ký tự khác khoảng trắng. Không nhập mật khẩu thật.
 

@@ -164,7 +164,7 @@ npm.cmd run format:check
 | GET | `/swagger-ui.html` | `dev` |
 | GET | `/v3/api-docs` | `dev` |
 
-API-001 đến API-016 dùng /api/v1. POST /sessions công khai. Các thao tác khác cần Bearer JWT. Profile prod tắt Swagger. Xem [hợp đồng](docs/design/api.md).
+API-001 đến API-033 dùng /api/v1. POST /sessions công khai. Các thao tác khác cần Bearer JWT. Profile prod tắt Swagger. Xem [hợp đồng](docs/design/api.md).
 
 ## Chạy Week 2 trên Windows
 
@@ -201,7 +201,7 @@ $env:VITE_DATA_MODE = 'rest'
 npm.cmd run dev -- --host 127.0.0.1 --strictPort
 ```
 
-Truy cập http://127.0.0.1:5173/login. Backend mặc định dùng cổng 8080. API client gọi /api/v1 qua proxy. JWT chỉ ở bộ nhớ, tải lại trang cần đăng nhập lại. Dừng Vite trước khi đổi sang `$env:VITE_DATA_MODE = 'preview'` và chạy lại lệnh dev. Dashboard, Inventory, Stock và History dùng dữ liệu mô phỏng trong preview. Chế độ REST hiển thị thông báo chưa có API tại các route này.
+Truy cập http://127.0.0.1:5173/login. Backend mặc định dùng cổng 8080. API client gọi /api/v1 qua proxy. JWT chỉ ở bộ nhớ, tải lại trang cần đăng nhập lại. Dừng Vite trước khi đổi sang `$env:VITE_DATA_MODE = 'preview'` và chạy lại lệnh dev. Dashboard, Inventory, Stock và History dùng dữ liệu mô phỏng trong preview. Trong REST, Dashboard vẫn chờ API-034. Tồn kho, nhập, xuất và lịch sử dùng PostgreSQL qua API-017–023.
 
 ### Seed và thông tin đăng nhập
 
@@ -228,3 +228,19 @@ $env:SF_SEED_SAMPLE = 'true'
 Seed chỉ chạy trong dev khi không có prod. Nếu đã có user, seed bỏ qua toàn bộ. Nếu có sản phẩm hoặc kho, seed không thêm bộ mẫu. Không đặt lại mật khẩu bằng cách chạy lại seed. Sau lần đầu, bỏ biến bootstrap khỏi môi trường chạy. Không dùng bộ mẫu cho production.
 
 Dev sinh cặp khóa RSA tạm khi không cung cấp khóa, restart làm JWT cũ mất hiệu lực. Ngoài dev, cung cấp đường dẫn file khóa PKCS#8 và public key X.509 qua `SF_PRIVATE_PEM`, `SF_PUBLIC_PEM`, mount read-only nếu chạy container. Cấu hình `SF_ISSUER`, `SF_AUDIENCE`, `SF_KID` và `SF_TTL_SECONDS` (mặc định 900 giây) theo môi trường. Không đưa khóa hay mật khẩu vào biến VITE_*.
+
+## Tuần 3 · Nhập, xuất và tồn kho
+
+Chạy backend và frontend theo hướng dẫn Week 2. Flyway áp dụng V4 tự động với vai trò migration. Đăng nhập bằng MANAGER hoặc STAFF được cấp kho. ADMIN quản lý danh mục và quyền. Chọn Nhập kho hoặc Xuất kho, chọn kho, thêm SKU thủ công, quét mã vạch hoặc xem trước XLSX/CSV. Dùng mã có thật trong danh mục, định dạng barcode là văn bản để giữ số 0 đầu. Tệp mẫu minh họa cấu trúc, hãy thay mã mẫu bằng mã của môi trường đang dùng.
+
+Chọn **Lưu nháp** rồi mở lại từ **Mở bản nháp**. Chỉ **Ghi sổ** và xác nhận mới thay đổi tồn. Nếu mất phản hồi, đối chiếu phiếu và lịch sử trước khi tạo phiếu khác. Mỗi lần ghi sổ có một audit, mỗi dòng có một movement. Xem [báo cáo tuần 3](docs/reports/week3-inventory-report.md) và [cách chạy QA độc lập](docs/testing/test-plan.md#qa-tuần-3).
+
+## Tuần 4 · Mua hàng
+
+Trong REST, ADMIN thêm nhà cung cấp. MANAGER chọn kho, nhà cung cấp, SKU và số lượng, lưu nháp rồi mở lại để trình. OQ-004 yêu cầu MANAGER khác người lập có quyền cùng kho để duyệt. Mỗi SKU chỉ được xuất hiện một lần trên PO. Các quản lý mẫu ban đầu có phạm vi khác nhau. ADMIN có thể cấp kho chung trong phần người dùng. MANAGER hoặc STAFF của kho kiểm đếm trước khi chọn **Nhận đủ hàng**. Khi nhận thành công, hệ thống trả mã phiếu nhập.
+
+Flyway V5 đã được kiểm chứng trên PostgreSQL 17 và áp dụng vào dev. Xem [báo cáo mua hàng](docs/reports/week4-purchasing-report.md).
+
+## Tuần 5 · Kiểm chứng MVP
+
+Xem [kết quả tuần 5](docs/reports/week5-report.md) và [hướng dẫn QA](docs/testing/test-plan.md#qa-tuần-5). Luồng thử nhận 100, nhập 50, xuất 30 đối chiếu tồn 120 với lịch sử và audit trên PostgreSQL độc lập.

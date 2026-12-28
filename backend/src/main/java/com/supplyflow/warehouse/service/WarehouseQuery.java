@@ -1,5 +1,7 @@
 package com.supplyflow.warehouse.service;
 
+import com.supplyflow.audit.service.Changes;
+
 import com.supplyflow.user.service.Accounts.Actor;
 import com.supplyflow.auth.service.WarehouseScope;
 import java.util.*;
@@ -13,8 +15,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
 public class WarehouseQuery {
     private final NamedParameterJdbcTemplate db;
-    private final com.supplyflow.audit.service.Changes audit;
-    public WarehouseQuery(NamedParameterJdbcTemplate db,com.supplyflow.audit.service.Changes audit) {
+    private final Changes audit;
+    public WarehouseQuery(NamedParameterJdbcTemplate db,Changes audit) {
         this.db=db;
         this.audit=audit;
     }
@@ -38,7 +40,7 @@ public class WarehouseQuery {
                 throw new ResponseStatusException(HttpStatus.CONFLICT);
             }
         }
-        audit.record(actor.userId(),"warehouse",id,create?"WAREHOUSE_CREATED":"WAREHOUSE_UPDATED");
+        audit.record(actor.userId(),id,create?Changes.Action.WAREHOUSE_CREATED:Changes.Action.WAREHOUSE_UPDATED);
         return new Warehouse(id,name,version);
     }
     public record Warehouse(UUID id,String name,long version) {}

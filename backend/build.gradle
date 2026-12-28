@@ -59,3 +59,11 @@ tasks.register('integrationTest', Test) {
 tasks.named('bootJar') {
     archiveFileName = 'supplyflow.jar'
 }
+
+tasks.register('chromeStockQa', JavaExec) {
+    group = 'verification'
+    description = 'Run Chrome against a disposable PostgreSQL database and restart the application.'
+    dependsOn bootJar, testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.supplyflow.ChromeStockQa'
+}

@@ -1,3 +1,4 @@
+import { Purchasing } from '../features/purchasing/Purchasing'
 import { StockInput } from '../features/stockInput/StockInput'
 import { Inventory } from '../features/inventory/Inventory'
 import { Users } from '../features/users/Users'
@@ -85,18 +86,20 @@ export function AppRoutes() {
     refresh((n) => n + 1)
   }
   const implemented: Record<string, React.ReactNode> = {
+    ...(!preview
+      ? {
+          '/suppliers': <Purchasing key="vendors" />,
+          '/purchase-orders': <Purchasing orders key="orders" />,
+        }
+      : {}),
     '/products': <Products admin={admin} />,
     '/warehouses': <Warehouses admin={admin} />,
     '/users': <Users />,
-    ...(preview
-      ? {
-          '/inventory': <Inventory />,
-          '/stock/in': <StockInput key={'in' + user?.id} direction="IN" />,
-          '/stock/out': <StockInput key={'out' + user?.id} direction="OUT" />,
-          '/stock/movements': <Inventory history />,
-          '/dashboard': <Dashboard />,
-        }
-      : {}),
+    '/inventory': <Inventory />,
+    '/stock/in': <StockInput key={'in' + user?.id} direction="IN" />,
+    '/stock/out': <StockInput key={'out' + user?.id} direction="OUT" />,
+    '/stock/movements': <Inventory history />,
+    ...(preview ? { '/dashboard': <Dashboard /> } : {}),
   }
   const forbidden = (
     <section role="alert" className="panel p-6">

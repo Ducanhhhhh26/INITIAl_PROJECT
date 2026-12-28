@@ -25,6 +25,10 @@ export function asProblem(error: unknown) {
     return new Problem(409, 'Tên đăng nhập đã tồn tại.', 'username')
   if (status === 401) return new Problem(401, 'Vui lòng đăng nhập lại.')
   if (status === 403) return new Problem(403, 'Không có quyền truy cập.')
+  if (data?.code === 'INSUFFICIENT_STOCK')
+    return new Problem(409, 'Không đủ tồn để ghi sổ phiếu.')
+  if (data?.code === 'ALREADY_POSTED')
+    return new Problem(409, 'Phiếu đã ghi sổ. Kiểm tra lịch sử kho.')
   if (status === 409)
     return new Problem(409, 'Xung đột dữ liệu. Tải lại trước khi tiếp tục.')
   const field = data?.errors?.[0]?.field

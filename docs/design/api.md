@@ -2,7 +2,7 @@
 
 **Bản đề xuất 1.0.** Base URL `/api/v1`. [SRS](../business/SRS.md) mục 7, 9–14 và 18 điều khiển hành vi. Đây là thiết kế đích, chưa phải danh sách API đang chạy. API-001 đến API-033 hỗ trợ P0 đề xuất. API-034 đến API-036 chỉ triển khai khi duyệt P1. FR-012 là hành vi nội bộ.
 
-Tuần 2 đã kiểm tra API-001 đến API-016 trên PostgreSQL. Các API tiếp theo vẫn là thiết kế. Xem [báo cáo](../reports/week2-integration-report.md).
+Tuần 2 đã kiểm tra API-001 đến API-016 trên PostgreSQL. Tuần 3 đã triển khai API-017 đến API-023 cho nhập và xuất trực tiếp. API-024–033 đã có trong bản local tuần 4. API-034–036 vẫn là thiết kế. Xem [báo cáo](../reports/week2-integration-report.md).
 
 ## 1. Quy ước áp dụng cho từng endpoint
 
@@ -34,13 +34,13 @@ Tuần 2 đã kiểm tra API-001 đến API-016 trên PostgreSQL. Các API tiế
 | API-014 | GET | `/warehouses` | Liệt kê kho | A M S | H/K | `—` | `200 Page<Warehouse>` | FR-004 | — | P | — |
 | API-015 | GET | `/warehouses/{id}` | Xem kho | A M S | H/K | `—` | `200 Warehouse` | FR-004 | — | — | ID |
 | API-016 | PUT | `/warehouses/{id}` | Cập nhật tên kho | A | H | `Rename` | `200 Warehouse` | FR-004 | BR-011, BR-016 | — | ID V |
-| API-017 | GET | `/inventory-balances` | Xem tồn và cảnh báo | M S | K | `—` | `200 Page<Balance>` | FR-005 | BR-002, BR-012 | P, warehouseId, skuId | — |
+| API-017 | GET | `/inventory-balances` | Xem tồn và cảnh báo | M S | K | `—` | `200 Page<Balance>` | FR-005 | BR-002, BR-012 | P, warehouseId, skuId, q, lowStock | — |
 | API-018 | POST | `/stock-documents` | Lập phiếu nhập hoặc xuất trực tiếp | M S | K | `NewDoc` | `201 Doc` | FR-006, FR-007 | BR-003, BR-004 | — | Kho hoặc dòng sai 422 |
 | API-019 | GET | `/stock-documents` | Tìm phiếu trong kho | M S | K | `—` | `200 Page<Doc>` | FR-006, FR-007 | BR-004, BR-005 | P, warehouseId, direction, status, purchaseOrderId | — |
 | API-020 | GET | `/stock-documents/{id}` | Đọc phiếu và dòng nguồn | M S | K | `—` | `200 Doc` | FR-006, FR-007, FR-008 | BR-004, BR-005, BR-007 | — | ID |
 | API-021 | PUT | `/stock-documents/{id}` | Thay kho và các dòng DRAFT trực tiếp | M S | K | `EditDoc` | `200 Doc` | FR-006, FR-007 | BR-003, BR-004, BR-005 | — | ID V D, dòng sai 422 |
 | API-022 | POST | `/stock-documents/{id}/postings` | Ghi sổ một lần | M S | K | `Version` | `201 Doc` | FR-006, FR-007 | BR-002, BR-003, BR-004, BR-005, BR-006, BR-007, BR-008, BR-009, BR-016 | — | ID V D, thiếu tồn hoặc đã ghi 409 |
-| API-023 | GET | `/stock-movements` | Tra cứu lịch sử đã ghi sổ | M S | K | `—` | `200 Page<Movement>` | FR-008 | BR-004, BR-005, BR-007 | P, warehouseId, skuId, from, to | — |
+| API-023 | GET | `/stock-movements` | Tra cứu lịch sử đã ghi sổ | M S | K | `—` | `200 Page<Movement>` | FR-008 | BR-004, BR-005, BR-007 | P, warehouseId, skuId, direction, from, to | — |
 | API-024 | POST | `/suppliers` | Tạo nhà cung cấp | A | H | `Name` | `201 Supplier` | FR-009 | BR-011, BR-016 | — | Tên trống 422 |
 | API-025 | GET | `/suppliers` | Chọn nhà cung cấp | A M | H/T | `—` | `200 Page<Supplier>` | FR-009 | — | P | — |
 | API-026 | PUT | `/suppliers/{id}` | Cập nhật tên nhà cung cấp | A | H | `Rename` | `200 Supplier` | FR-009 | BR-011, BR-016 | — | ID V |
@@ -75,7 +75,7 @@ Các trường liệt kê đều bắt buộc, dấu ? cho phép null. id và m�
 | NewPo / EditPo | NewPo gồm warehouseId, supplierId, items là mảng Line. EditPo thêm version. |
 | Receipt | version, items là mảng {purchaseOrderItemId, quantity}. Mỗi ID dòng đã duyệt xuất hiện đúng một lần, quantity đúng bằng lượng đã duyệt. Kho, SKU và supplier do server lấy từ PO. |
 
-Đề xuất OQ-009 yêu cầu ít nhất một dòng trước ghi sổ hoặc trình duyệt. Đầu vào trực tiếp FR-015/016 gộp theo SKU trước khi gửi. Danh sách rỗng ở DRAFT và lặp SKU ở hợp đồng chung chưa chốt. Nếu cho lặp SKU, kiểm tra tổng xuất theo SKU và tạo movement từng dòng. Sửa DRAFT thay toàn bộ dòng, đọc lại ID dòng từ kết quả. API-032 kiểm tra danh tính người lập theo chính sách tự duyệt chờ OQ-004. Không mở API từ chối, hủy, xóa, sửa POSTED, điều chỉnh tồn hay cấu hình ngưỡng khi chưa có quyết định tương ứng. HTTP method không khai báo trên URL có sẵn trả 405 sau khi qua bảo vệ. Kiểm tra BR-011 thêm bằng FK và lịch sử còn nguyên.
+PO phải có dòng và từ chối trùng skuId với 422. DRAFT trực tiếp cho phép rỗng, gộp dòng cùng SKU và chỉ ghi sổ khi có dòng. Sửa DRAFT thay toàn bộ dòng, đọc lại ID dòng từ kết quả. API-032 kiểm tra danh tính người lập theo OQ-004, tự duyệt và duyệt ngoài kho đều trả 403. Không mở API từ chối, hủy, xóa, sửa POSTED, điều chỉnh tồn hay cấu hình ngưỡng khi chưa có quyết định tương ứng. HTTP method không khai báo trên URL có sẵn trả 405 sau khi qua bảo vệ. Kiểm tra BR-011 thêm bằng FK và lịch sử còn nguyên.
 
 ### Response
 
@@ -88,7 +88,7 @@ Các trường liệt kê đều bắt buộc, dấu ? cho phép null. id và m�
 | Balance | warehouseId, skuId, onHand ≥ 0, minimumStock? ≥ 0, lowStock? boolean theo BR-012 và OQ-003 |
 | Item | id + Line |
 | Doc | id, warehouseId, direction, status DRAFT/POSTED, version, postedAt?, purchaseOrderId?, items là mảng Item |
-| Movement | id, warehouseId, skuId, stockDocumentId, stockDocumentItemId, direction, quantity, postedAt. Mở nguồn qua API-020. |
+| Movement | id, warehouseId, skuId, stockDocumentId, stockDocumentItemId, direction, quantity, postedAt, postedBy (UUID). Mở nguồn qua API-020. |
 | Po | id, warehouseId, supplierId, status DRAFT/PENDING_APPROVAL/APPROVED/RECEIVED, version, items là mảng Item |
 | PoView | MANAGER nhận Po. STAFF chỉ nhận id, warehouseId, status, version và items của PO APPROVED, không lọc supplierId. |
 | Received | purchaseOrderId, status RECEIVED, version của PO, stockDocumentId của phiếu nhập đã POSTED |
@@ -278,4 +278,18 @@ GET `/actuator/health` chỉ trả trạng thái tổng hợp. GET `/swagger-ui.
 
 API-010/012 nhận barcode dạng chuỗi hoặc null. Trim hai đầu, rỗng hay null để bỏ, thiếu trường khi sửa thì giữ nguyên. Trùng barcode khác null trả 409, sai kiểu trả 422. ADMIN có thể sửa riêng barcode của SKU đã giao dịch khi giữ nguyên code, unit. API-011 hỗ trợ GET /api/v1/skus?barcode=00017 so sánh chính xác, giữ số 0 và phân biệt hoa thường. Không khớp trả trang rỗng.
 
-Tệp ở lại trình duyệt. API-018/021 nhận items đã gộp theo skuId và quantity như trước. Không có API upload hay tự ghi sổ. Đây là hợp đồng cho backend sau này.
+Tệp ở lại trình duyệt. API-018/021 nhận items đã gộp theo skuId và quantity như trước. Không có API upload hay tự ghi sổ. Backend tuần 3 xử lý các dòng này như nhập liệu thủ công.
+
+### Hành vi V4 · API-017–023
+
+- MANAGER và STAFF phải có quyền trên kho nguồn và kho đích. ADMIN nhận 403. ID kho không có trong phạm vi trả 403 kể cả khi không tồn tại để tránh tiết lộ danh sách kho. SKU không tồn tại trả 422.
+- API-017 chỉ trả cặp đã có balance, thứ tự warehouseId rồi skuId. q tìm chuỗi con theo mã SKU, barcode hoặc tên sản phẩm, không phân biệt hoa thường. lowStock=true/false chỉ chọn cặp có ngưỡng. Chưa đặt ngưỡng trả null cho cả minimumStock và lowStock.
+- API-018/021 chỉ nhận dòng trực tiếp. Theo luồng FR-015/016, cộng các dòng trùng SKU và kiểm tra giới hạn 9007199254740991 cả trước và sau gộp. Giữ hành vi preview cho phép DRAFT rỗng. API-022 từ chối phiếu rỗng hoặc tràn tồn với 422. PO áp dụng chính sách riêng ở V5.
+- API-021 thay trọn danh sách, không nhận direction. Phiếu đã ghi trả 409 INVALID_STATE. API-022 kiểm tra trạng thái trước version, trả 409 ALREADY_POSTED, VERSION_CONFLICT hoặc INSUFFICIENT_STOCK tùy tình huống. Sau khi ghi, API-012 giữ mã và đơn vị SKU, cho sửa barcode. API-019 lọc purchaseOrderId luôn rỗng trong V4.
+- API-023 trả người ghi sổ và thời điểm từ header. Lọc direction IN hoặc OUT, thời gian UTC trong khoảng [from, to). Chỉ GET. API-020 là nguồn đối chiếu từng dòng.
+
+### Tuần 4 · Nhà cung cấp và PO
+
+API-024–033 theo bảng trên. Bản thử nghiệm yêu cầu ít nhất một dòng và mỗi SKU xuất hiện một lần trên PO. Nhận hàng dùng đúng ID dòng PO cuối cùng sau khi lưu DRAFT. Sai tập dòng hoặc số lượng trả 422. Đơn chưa duyệt trả 409 INVALID_STATE. Nhận lại trả 409 ALREADY_RECEIVED. API-019 hỗ trợ lọc purchaseOrderId trên các kho được cấp, kể cả sau khi STAFF không còn quyền đọc PO.
+
+OQ-004 đã chốt. Giới hạn duyệt cho MANAGER khác người lập, có quyền tại kho nhận. Tự duyệt trả 403. Chưa có API hủy hoặc từ chối.

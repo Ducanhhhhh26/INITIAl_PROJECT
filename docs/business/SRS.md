@@ -721,7 +721,7 @@ stateDiagram-v2
     RECEIVED --> [*]
 ```
 
-Quyết định về từ chối, hủy và việc người lập tự duyệt được theo dõi tại OQ-004.
+OQ-004 yêu cầu MANAGER khác người lập, có quyền kho nhận. Không hủy hoặc từ chối trong MVP.
 
 Theo BR-015, chỉ PO DRAFT được sửa nội dung và trình duyệt. Chỉ PO PENDING_APPROVAL được duyệt. Các bước này không sinh movement. Khi nhận, đối chiếu kho, SKU và số lượng theo từng dòng đã duyệt. RECEIVED kết thúc luồng. Không suy diễn quyền hủy hoặc từ chối từ sơ đồ.
 
@@ -802,17 +802,17 @@ Các lựa chọn dưới đây là đề xuất. Chốt các mục P0 trước 
 | OQ-001 | Có duyệt toàn bộ ma trận mục 11, gồm quyền danh mục và quyền nhận PO của STAFF? ADMIN có được thao tác kho hay chỉ quản trị? STAFF được tự ghi sổ? Ai xem lịch sử? Cơ chế phiên và thời điểm thu hồi quyền? | Dùng ma trận dự thảo, áp dụng quyền mới khi ra quyết định cho yêu cầu tiếp theo. Chọn cơ chế phiên khi thiết kế auth, kèm cách đăng xuất và CSRF phù hợp. | Product Owner, vận hành kho, Solution Architect | Mục 11, FR-001 đến FR-014, NFR-001, NFR-002 |
 | OQ-002 | SKU có phân biệt hoa thường, bỏ khoảng trắng hay cho sửa mã sau giao dịch? Đơn vị chuẩn và giới hạn số lượng là gì? | Chuẩn hóa mã trước khi so trùng. Dùng một đơn vị cơ sở cho mỗi SKU và số nguyên dương cho dòng giao dịch. | Product Owner, quản lý danh mục | BR-001, BR-003, FR-003, NFR-003 |
 | OQ-003 | Ngưỡng là theo SKU hay kho–SKU, ai được sửa, chưa khai báo hiển thị gì? Cặp kho–SKU chưa có giao dịch có xuất hiện với tồn 0 và được xét cảnh báo không? | Ngưỡng theo kho–SKU. Hiển thị trạng thái chưa cấu hình riêng, cảnh báo trong danh sách tồn và tổng hợp ở dashboard P1. | Product Owner, quản lý kho | BR-012, FR-005, FR-013 |
-| OQ-004 | Có duyệt BR-015, một kho nhận và một cấp duyệt? Người lập có thể tự duyệt PO? Xử lý từ chối, hủy và thay đổi PO trước khi nhận thế nào? | Trình duyệt một cấp, phạm vi một kho, dùng luồng trạng thái BR-015. Chốt quyền tự duyệt và các nhánh ngoại lệ trước khi triển khai purchasing. | Product Owner, đại diện mua hàng | BR-013 đến BR-015, FR-010, FR-011 |
+| OQ-004 · Chốt | Duyệt PO | MANAGER duyệt phải khác người lập và có quyền kho nhận. Một kho, một cấp duyệt. Không có nhánh hủy hoặc từ chối trong MVP. | Product Owner | BR-013–015, FR-010–011 |
 | OQ-005 | API trả gì khi retry sau mất phản hồi? Cách nhận diện cùng một yêu cầu và xử lý khóa hoặc deadlock? | Dựa vào định danh chứng từ và kiểm tra trạng thái trong transaction. Chốt cách phản hồi replay, khóa đồng thời và retry ở thiết kế API/database. | Solution Architect, Product Owner | BR-006 đến BR-009, FR-006, FR-007, FR-011 |
 | OQ-006 | Nếu ghi audit lỗi thì thao tác nguồn có được commit? Audit bắt buộc sự kiện nào, giữ bao lâu, xử lý sự kiện thất bại và quyền đọc thế nào? | P0 ghi thay đổi quyền, danh mục và chuyển trạng thái quan trọng. P1 tra cứu có lọc cho ADMIN. Dữ liệu lưu đủ truy vết và tránh secret. | Product Owner, quản trị hệ thống | BR-016, FR-012, FR-014, NFR-006 |
 | OQ-007 | Danh mục đã sử dụng được ngừng hoạt động thế nào? Có được xóa bản ghi chưa tham chiếu? | Từ chối mọi xóa đã có giao dịch. Xác nhận tác động của ngừng hoạt động tới DRAFT và chứng từ trước khi mở thao tác này. | Product Owner, vận hành kho | BR-011, FR-003, FR-004, FR-009 |
 | OQ-008 | Chốt ưu tiên P0/P1, chỉ số dashboard, bộ dữ liệu và mục tiêu tải nào cho nghiệm thu sáu tuần? Chốt cấu hình máy, tỷ lệ lỗi cho phép, cách đếm cùng SKU ở nhiều kho và mốc thời gian lọc? | Ưu tiên cảnh báo tại màn hình tồn và audit cơ bản. Dashboard P1 chỉ gồm SKU dưới ngưỡng và số phiếu POSTED. Dùng tải tham chiếu tại NFR-004 để thảo luận. | Product Owner, Solution Architect | FR-005, FR-012 đến FR-014, NFR-004 |
-| OQ-009 | Riêng đầu vào FR-015/016 gộp thành một dòng mỗi SKU. Có cho lưu DRAFT rỗng, ghi sổ phiếu hoặc trình PO không có dòng? Nếu một SKU lặp nhiều dòng thì từ chối, gộp hay giữ từng dòng? | Chưa chọn chính sách. Mọi dòng vẫn tuân BR-003 và tổng xuất không được làm âm tồn theo BR-002. | Product Owner, vận hành kho, đại diện mua hàng | FR-006, FR-007, FR-010, FR-011 |
+| OQ-009 · Chốt | Dòng chứng từ | PO có ít nhất một dòng và mỗi SKU chỉ xuất hiện một lần. API trả 422 khi trùng. Phiếu trực tiếp giữ quy tắc tuần 3, gộp SKU, cho lưu nháp rỗng và cấm ghi sổ khi rỗng. | Product Owner | FR-006–007, FR-010–011 |
 
 **Phân loại để chốt quyết định**
 
 - Phạm vi và năng lực sáu tuần thuộc OQ-008. Cần đối chiếu 12 FR P0 với nguồn lực và thời gian kiểm thử trước khi cam kết.
-- Quyền, dữ liệu và vận hành thuộc OQ-001 đến OQ-004, OQ-006, OQ-007 và OQ-009. Chốt quy tắc dòng chứng từ trước luồng kho tuần 3.
+- Quyền, dữ liệu và vận hành thuộc OQ-001 đến OQ-003, OQ-006 và OQ-007.
 - Thiết kế kỹ thuật gồm phiên và CSRF tại OQ-001, xử lý đồng thời tại OQ-005, tính nhất quán audit tại OQ-006 và môi trường đo tại OQ-008. Nhóm kỹ thuật đối chiếu với các quyết định nghiệp vụ tương ứng.
 
 ## 19. MVP Acceptance Criteria
@@ -827,4 +827,4 @@ Các lựa chọn dưới đây là đề xuất. Chốt các mục P0 trước 
 - FR-015 mở rộng UC-003/006/007. Không tự cấp mã thương mại. SKU không có mã vạch vẫn dùng được qua mã SKU. Khi đã chọn kho hợp lệ, mỗi Enter trong ô quét thêm đúng 1 vào SKU khớp. Xóa ô, giữ focus và báo kết quả, kể cả khi không tìm thấy mã.
 - FR-016 nhận CSV UTF-8 có hoặc không có BOM và trang đầu XLSX. Tối đa 5 MiB và 5.000 dòng dữ liệu theo cấu hình mock. Tiêu đề gồm quantity và ít nhất một trong sku, barcode. Nếu có cả hai giá trị, phải khớp một SKU. Hiển thị số dòng gốc, lỗi, nhóm trùng và tổng theo đơn vị. Hủy hoặc có lỗi thì giữ nguyên phiếu.
 - Ba cách dùng chung một dòng cho mỗi SKU trên DRAFT trực tiếp. Xác nhận một lần phải kiểm tra lại phạm vi kho, trạng thái, danh mục, số nguyên dương và tổng xuất gồm cả dòng cũ. Từ chối toàn bộ khi lỗi. Không thay đổi tồn, không sinh movement. POSTED và mọi trạng thái khác DRAFT đều bị chặn, kể cả dữ liệu CANCELLED từ ngoài. Không bổ sung chuyển trạng thái hủy.
-- Ma trận quyền mục 11 giữ nguyên. OQ-009 còn mở cho DRAFT rỗng và nghiệp vụ ngoài đầu vào này. BR-002 đến BR-009 tiếp tục áp dụng khi backend ghi sổ.
+- Ma trận quyền mục 11 giữ nguyên. OQ-009 giữ DRAFT trực tiếp rỗng và từ chối SKU lặp trên PO. BR-002 đến BR-009 tiếp tục áp dụng khi backend ghi sổ.

@@ -68,7 +68,7 @@ public class Directory {
             db.update("DELETE FROM user_warehouses WHERE user_id=?",id);
         }
         for(UUID warehouse:ids) db.update("INSERT INTO user_warehouses(user_id,warehouse_id) VALUES(?,?)",id,warehouse);
-        audit.record(actor.userId(),"user",id,create?"USER_CREATED":"ACCESS_CHANGED");
+        audit.record(actor.userId(),id,create?Changes.Action.USER_CREATED:Changes.Action.ACCESS_CHANGED);
         return get(actor,id);
     }
 }

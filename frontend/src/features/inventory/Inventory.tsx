@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { Icon, Select } from '../../components/UI'
 import type { Scope } from '../../layouts/AppLayout'
+import { preview } from '../../api/master'
 import { warehouseOptions } from '../../mocks/dashboard'
 import { Modal, Search, Table, useList, usePage } from '../master/Controls'
 import {
@@ -19,7 +20,11 @@ export function Inventory({ history = false }: { history?: boolean }) {
   const { warehouse, setWarehouse } = useOutletContext<Scope>()
   const [params, setParams] = useSearchParams()
   const requested = params.get('warehouseId')
-  const options = warehouseOptions()
+  const options = preview
+    ? warehouseOptions()
+    : [warehouse, requested]
+        .filter(Boolean)
+        .map((id) => ({ id: id === 'all' ? undefined : id!, value: id! }))
   const target = requested ? options.find((o) => o.id === requested) : undefined
   useEffect(() => {
     if (target?.value) {
@@ -66,21 +71,30 @@ function StockScreen({
       }
     >
       {history ? (
-        <History data={data} siteFilter={<SiteFilter />} />
+        <History data={data} siteFilter={<SiteFilter data={data} />} />
       ) : (
         <Balances data={data} />
       )}
     </div>
   )
 }
-function SiteFilter() {
+function SiteFilter({ data }: { data: Records }) {
   const { warehouse, setWarehouse } = useOutletContext<Scope>()
   return (
     <Select
       aria-label="Kho hàng"
-      options={warehouseOptions().map((o) =>
-        o.value === 'all' ? { ...o, label: 'Tất cả kho được phân quyền' } : o,
-      )}
+      options={
+        preview
+          ? warehouseOptions().map((o) =>
+              o.value === 'all'
+                ? { ...o, label: 'Tất cả kho được phân quyền' }
+                : o,
+            )
+          : [
+              { value: 'all', label: 'Tất cả kho được phân quyền' },
+              ...data.warehouses.map((w) => ({ value: w.id, label: w.name })),
+            ]
+      }
       value={warehouse}
       onChange={(e) => setWarehouse(e.target.value)}
     />
@@ -96,7 +110,14 @@ function Level({ row }: { row: StockRow }) {
           ? 'bg-warning-tint text-on-warning-tint'
           : 'bg-success-tint text-on-success-tint'
   return (
-    <span className={'badge whitespace-nowrap ' + tone}>{stockLevel(row)}</span>
+    <>
+      {!preview && row.onHand === 0 && row.lowStock === null && (
+        <span className="badge bg-error-tint text-on-error-tint">Hết hàng</span>
+      )}
+      <span className={'badge whitespace-nowrap ' + tone}>
+        {stockLevel(row)}
+      </span>
+    </>
   )
 }
 function historyUrl(row: StockRow) {
@@ -124,7 +145,12 @@ function Balances({ data }: { data: Records }) {
   )
   const rows = matching.filter(
     (row) =>
-      !level || (level === 'low' ? row.lowStock : level === stockLevel(row)),
+      !level ||
+      (level === 'low'
+        ? row.lowStock
+        : level === 'Hết hàng' && !preview
+          ? row.onHand === 0
+          : level === stockLevel(row)),
   )
   const page = usePage(rows, 5)
   return (
@@ -138,7 +164,7 @@ function Balances({ data }: { data: Records }) {
             page.reset()
           }}
         />
-        <SiteFilter />
+        <SiteFilter data={data} />
         <Select
           aria-label="Sản phẩm"
           options={[

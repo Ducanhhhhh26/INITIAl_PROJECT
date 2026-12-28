@@ -1,6 +1,6 @@
 import { inventory, reference } from '../mocks/inventory'
 import { ledger } from '../mocks/store'
-import { restInventory } from './inventory'
+import { restInventory, restDocuments } from './inventory'
 import type { Session } from './services'
 import {
   restCatalog,
@@ -37,6 +37,7 @@ export function masterServices(
     mode: source.mode,
     ...restCatalog(session),
     inventory: restInventory(session),
+    documents: restDocuments(session),
     reference: (id: string) => id,
     warehouses: restWarehouses(session),
     users: accounts,

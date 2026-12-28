@@ -19,3 +19,11 @@ Khóa lạc quan trên balance cần chạy lại toàn bộ giao dịch khi c�
 ## Hệ quả
 
 Giảm nguy cơ deadlock bằng thứ tự khóa, vẫn phải xử lý timeout và deadlock. Đo thời gian chờ ở SKU nóng. TN-003 và TC-006/007/011 phải kiểm tra cả kết quả commit lẫn dữ liệu không được tồn tại sau rollback. Kiểm tra TC-012 riêng khi lỗi audit.
+
+## Áp dụng cho phiếu trực tiếp tuần 3
+
+Ngày 28/12/2026, API-022 áp dụng khóa header, khóa tồn theo thứ tự SKU, 409 cho lần ghi lặp và rollback khi audit thất bại theo phạm vi tuần 3. Đã kiểm tra trên PostgreSQL 17 trong PostgresIntegrationTest. Quy tắc nhận PO, thời hạn lưu audit và chính sách ngoài phiếu trực tiếp vẫn chờ quyết định riêng.
+
+## Nhận PO tuần 4
+
+Orders.receive khóa PO bằng FOR UPDATE, kiểm tra kho, trạng thái, version và toàn bộ số lượng theo ID dòng. Documents.receive yêu cầu transaction đang hoạt động. Stock tạo phiếu IN có liên kết nguồn, ghi sổ bằng luồng tuần 3 và trả ID phiếu. Purchasing chuyển trạng thái sang RECEIVED và ghi audit trước commit. Khi nhận đồng thời, transaction đến sau đọc lại trạng thái dưới khóa và trả 409. OQ-004 yêu cầu MANAGER duyệt khác người lập và có quyền kho. OQ-009 buộc SKU duy nhất trên PO ở cả validation và UNIQUE. Phiếu trực tiếp giữ chính sách gộp tuần 3.

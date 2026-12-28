@@ -2,6 +2,8 @@ package com.supplyflow.product.service;
 
 import com.supplyflow.audit.service.Changes;
 import com.supplyflow.common.Input;
+import com.supplyflow.inventory.service.Inventory;
+import com.supplyflow.common.exception.StockConflict;
 import com.supplyflow.user.service.Accounts.Actor;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,7 +17,18 @@ import org.springframework.security.access.AccessDeniedException;
 public class Catalog {
     private final JdbcTemplate db;
     private final Changes audit;
-    public Catalog(JdbcTemplate db,Changes audit) {this.db=db; this.audit=audit;}
+    private final Inventory inventory;
+    public Catalog(JdbcTemplate db,Changes audit,Inventory inventory) {
+        this.db=db;
+        this.audit=audit;
+        this.inventory=inventory;
+    }
+
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void lockSku(UUID id) {
+        if (db.queryForList("SELECT id FROM skus WHERE id=? FOR SHARE",UUID.class,id).isEmpty())
+            throw Input.invalid();
+    }
     public record Product(UUID id,String name,long version) {}
     public record Sku(UUID id,UUID productId,String code,String unit,String barcode,long version) {}
     public record Page<T>(List<T> items,int page,int size,long totalElements) {}
@@ -46,7 +59,7 @@ public class Catalog {
             int n=db.update("UPDATE products SET name=?,version=version+1 WHERE id=? AND version=?",name,id,body.version());
             if(n==0) Input.changed(n,exists(id));
         }
-        audit.record(actor.userId(),"product",id,create?"PRODUCT_CREATED":"PRODUCT_UPDATED");
+        audit.record(actor.userId(),id,create?Changes.Action.PRODUCT_CREATED:Changes.Action.PRODUCT_UPDATED);
         return new Product(id,name,version);
     }
 
@@ -87,15 +100,18 @@ public class Catalog {
             db.update("INSERT INTO skus(id,product_id,code,unit,barcode) VALUES(?,?,?,?,?)",id,product,code,unit,barcode);
         } else {
             body.only("code","unit","barcode","version");
-            var rows=db.queryForList("SELECT product_id,barcode FROM skus WHERE id=? FOR UPDATE",id);
+            var rows=db.queryForList("SELECT product_id,barcode,code,unit FROM skus WHERE id=? FOR UPDATE",id);
             if(rows.isEmpty()) Input.changed(0,false);
+            var previous=rows.getFirst();
+            if ((!code.equals(previous.get("code")) || !unit.equals(previous.get("unit"))) && inventory.hasPosting(id))
+                throw new StockConflict("SKU_IN_USE");
             product=(UUID)rows.getFirst().get("product_id");
             if(!body.fields().containsKey("barcode")) barcode=(String)rows.getFirst().get("barcode");
             version=body.version()+1;
             Input.changed(db.update("UPDATE skus SET code=?,unit=?,barcode=?,version=version+1 WHERE id=? AND version=?",
                 code,unit,barcode,id,body.version()),true);
         }
-        audit.record(actor.userId(),"sku",id,create?"SKU_CREATED":"SKU_UPDATED");
+        audit.record(actor.userId(),id,create?Changes.Action.SKU_CREATED:Changes.Action.SKU_UPDATED);
         return new Sku(id,product,code,unit,barcode,version);
     }
 }

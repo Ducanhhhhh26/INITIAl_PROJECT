@@ -25,7 +25,7 @@ export function AppLayout({ onLogout }: { onLogout: () => void }) {
   useStore()
   const [selected, setWarehouse] = useState('all')
   const warehouse =
-    preview && warehouseOptions().some((o) => o.value === selected)
+    !preview || warehouseOptions().some((o) => o.value === selected)
       ? selected
       : 'all'
   const { pathname } = useLocation()

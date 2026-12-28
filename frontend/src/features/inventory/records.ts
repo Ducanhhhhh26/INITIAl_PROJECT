@@ -28,6 +28,7 @@ export async function readStock(warehouseId?: string) {
   const last = new Map<string, Movement>()
   for (const m of movements) if (!last.has(pairKey(m))) last.set(pairKey(m), m)
   return {
+    warehouses,
     products,
     bySku,
     balances: balances.map((b) => ({
