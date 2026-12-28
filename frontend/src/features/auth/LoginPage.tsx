@@ -2,8 +2,13 @@ import { useState } from 'react'
 import visual from '../../assets/login_logistics_visual.jpg'
 import { Brand } from '../../components/UI'
 import { account, loginContent, demoLogin } from '../../mocks/account'
+import { services } from '../../api/services'
+import { activate, preview } from '../../api/master'
+import { isAxiosError } from 'axios'
 export function LoginPage({ onLogin }: { onLogin: (id: string) => void }) {
-  const [username, setUsername] = useState(account.username)
+  const [busy, setBusy] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const [username, setUsername] = useState(preview ? account.username : '')
   const [password, setPassword] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState(false)
@@ -43,19 +48,40 @@ export function LoginPage({ onLogin }: { onLogin: (id: string) => void }) {
                 id="auth-error-text"
                 className="text-body-sm text-on-error-tint"
               >
-                Tên đăng nhập hoặc mật khẩu không chính xác. Vui lòng kiểm tra
-                lại.
+                {offline
+                  ? 'Không thể đăng nhập. Kiểm tra kết nối API và dữ liệu nhập.'
+                  : 'Tên đăng nhập hoặc mật khẩu không chính xác.'}
               </span>
             </div>
           </div>
           <form
             id="login-form"
             noValidate
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault()
               setSubmitted(true)
               setError(false)
               if (username.trim() && password.trim()) {
+                if (!preview) {
+                  if (busy) return
+                  setBusy(true)
+                  try {
+                    const session = await services.login({
+                      username: username.trim(),
+                      password,
+                    })
+                    activate(session, username.trim())
+                    onLogin(session.userId)
+                  } catch (err) {
+                    setOffline(
+                      !isAxiosError(err) || err.response?.status !== 401,
+                    )
+                    setError(true)
+                  } finally {
+                    setBusy(false)
+                  }
+                  return
+                }
                 const id = demoLogin({ username, password })
                 if (id) onLogin(id)
                 else setError(true)
@@ -82,7 +108,7 @@ export function LoginPage({ onLogin }: { onLogin: (id: string) => void }) {
                   name="username"
                   type="text"
                   autoComplete="username"
-                  placeholder={`Ví dụ: ${account.username}`}
+                  placeholder={preview ? account.username : 'Tên đăng nhập'}
                   value={username}
                   onChange={(e) => {
                     setUsername(e.target.value)
@@ -158,6 +184,7 @@ export function LoginPage({ onLogin }: { onLogin: (id: string) => void }) {
             </div>
             <button
               type="submit"
+              disabled={busy}
               className="mt-gutter-sm w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 bg-primary hover:bg-primary-hover text-on-primary rounded-md transition-colors duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <span className="text-label-lg">Đăng nhập</span>
@@ -171,6 +198,7 @@ export function LoginPage({ onLogin }: { onLogin: (id: string) => void }) {
               Tài khoản được cấp bởi Quản trị viên hệ thống.
             </span>
             <button
+              hidden={!preview}
               id="demo-error-btn"
               onClick={() => setError(!error)}
               type="button"
@@ -182,7 +210,9 @@ export function LoginPage({ onLogin }: { onLogin: (id: string) => void }) {
         </section>
         <footer className="flex items-center justify-between text-text-secondary">
           <span className="text-body-sm">{loginContent.copyright}</span>
-          <span className="font-mono text-mono-sm">{loginContent.version}</span>
+          <span className="font-mono text-mono-sm">
+            {preview ? loginContent.version : 'SupplyFlow · WMS'}
+          </span>
         </footer>
       </main>
       <aside className="hidden lg:flex flex-col justify-between bg-sidebar-bg text-on-sidebar p-gutter-xl relative overflow-hidden border-l border-sidebar-border">
@@ -192,7 +222,7 @@ export function LoginPage({ onLogin }: { onLogin: (id: string) => void }) {
               className="w-2 h-2 rounded-full bg-success"
               aria-hidden="true"
             ></span>
-            Hệ thống vận hành ổn định
+            {preview ? 'Preview · Dữ liệu mô phỏng' : 'Quản lý danh mục'}
           </span>
           <span className="font-mono text-mono-sm text-sidebar-muted">
             ERP · WMS
@@ -208,15 +238,25 @@ export function LoginPage({ onLogin }: { onLogin: (id: string) => void }) {
           </div>
           <div className="flex flex-col gap-gutter-sm">
             <h2 className="text-headline-md text-on-sidebar text-balance">
-              Kiểm soát tồn kho chính xác trên từng mã SKU
+              {preview
+                ? 'Kiểm soát tồn kho chính xác trên từng mã SKU'
+                : 'Quản lý sản phẩm và kho hàng'}
             </h2>
             <p className="text-body-md text-sidebar-muted text-pretty">
-              Theo dõi nhập xuất kho, cảnh báo định mức tối thiểu và truy vết
-              lịch sử biến động minh bạch theo thời gian thực.
+              {preview
+                ? 'Theo dõi nhập xuất kho, cảnh báo định mức tối thiểu và truy vết lịch sử biến động minh bạch theo thời gian thực.'
+                : 'Tra cứu sản phẩm, mã SKU và kho hàng theo quyền được cấp.'}
             </p>
           </div>
           <div className="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-sidebar-border">
-            {loginContent.facts.map(([value, label]) => (
+            {(preview
+              ? loginContent.facts
+              : [
+                  ['SKU', 'Mã vạch'],
+                  ['Kho', 'Phân quyền'],
+                  ['Audit', 'Nhật ký thay đổi'],
+                ]
+            ).map(([value, label]) => (
               <div key={label} className="flex flex-col gap-1">
                 <span className="text-headline-md">{value}</span>
                 <span className="text-body-sm text-sidebar-muted">{label}</span>

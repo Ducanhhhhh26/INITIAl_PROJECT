@@ -17,6 +17,8 @@ export function asProblem(error: unknown) {
       'Không thể hoàn thành yêu cầu. Kiểm tra lại dữ liệu trước khi thử lại.',
     )
   const { status, data } = error.response
+  if (data?.code === 'DUPLICATE_BARCODE')
+    return new Problem(409, 'Mã vạch đã tồn tại.', 'barcode')
   if (data?.code === 'DUPLICATE_SKU')
     return new Problem(409, 'Mã SKU đã tồn tại.', 'code')
   if (data?.code === 'DUPLICATE_USERNAME')

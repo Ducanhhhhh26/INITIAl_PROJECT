@@ -2,6 +2,8 @@
 
 **Bản đề xuất 1.0.** Base URL `/api/v1`. [SRS](../business/SRS.md) mục 7, 9–14 và 18 điều khiển hành vi. Đây là thiết kế đích, chưa phải danh sách API đang chạy. API-001 đến API-033 hỗ trợ P0 đề xuất. API-034 đến API-036 chỉ triển khai khi duyệt P1. FR-012 là hành vi nội bộ.
 
+Tuần 2 đã kiểm tra API-001 đến API-016 trên PostgreSQL. Các API tiếp theo vẫn là thiết kế. Xem [báo cáo](../reports/week2-integration-report.md).
+
 ## 1. Quy ước áp dụng cho từng endpoint
 
 - Nối base URL với đường dẫn trong bảng. JSON UTF-8, tên thuộc tính camelCase, URL danh từ số nhiều kebab-case. GET và DELETE không có body. Mọi body ghi bắt buộc là object đúng schema, từ chối trường lạ. Không nhận quyền tự khai của actor, trạng thái chứng từ hoặc trường do hệ thống sinh.

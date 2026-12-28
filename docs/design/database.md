@@ -255,9 +255,10 @@ Giữ V1__initialize_schema_history.sql và flyway_schema_history. Dự kiến c
 
 | Phiên bản dự kiến | Phạm vi |
 | --- | --- |
-| V2 | users, warehouses, user_warehouses, auth_sessions, products, skus và audit_logs để các thao tác P0 có thể ghi audit |
-| V3 | inventory_balances, stock_documents, stock_document_items, stock_movements cho nhập xuất trực tiếp |
-| V4 | suppliers, purchase_orders, purchase_order_items, bổ sung hai cột FK nguồn PO nullable và UQ, CHECK liên quan trên phiếu và dòng. Dữ liệu trực tiếp cũ giữ NULL |
+| V2 đã áp dụng | users, warehouses, user_warehouses, auth_sessions |
+| V3 đã áp dụng | products, skus, audit_logs và quyền ghi danh mục. Runtime chỉ INSERT audit |
+| V4 dự kiến | inventory_balances, stock_documents, stock_document_items, stock_movements cho nhập xuất trực tiếp |
+| V5 dự kiến | suppliers, purchase_orders, purchase_order_items, bổ sung hai cột FK nguồn PO nullable và UQ, CHECK liên quan trên phiếu và dòng. Dữ liệu trực tiếp cũ giữ NULL |
 
 Dùng `V<n>__<description>.sql` trong thư mục db/migration của backend, không sửa migration đã áp dụng. Flyway chạy bằng supplyflow_migrator, Hibernate ddl-auto validate. Mỗi migration cấp quyền theo đối tượng cho supplyflow_runtime. Chỉ SELECT và INSERT cho movement và audit, thêm UPDATE cho bản ghi có thể sửa. Chỉ cấp DELETE nơi cần thay thế dòng DRAFT hoặc gỡ user_warehouses. Không cấp DDL cho runtime. Tài khoản quản trị chỉ phục vụ khởi tạo và bảo trì.
 

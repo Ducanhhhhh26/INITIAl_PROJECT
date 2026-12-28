@@ -2,7 +2,7 @@
 
 SupplyFlow (Warehouse & Supply Chain Management System) là hệ thống quản lý kho và chuỗi cung ứng cho doanh nghiệp vừa và nhỏ. Dự án hướng tới sinh viên CNTT năm 3 định hướng backend, với mục tiêu hoàn thành MVP trong sáu tuần.
 
-Giai đoạn khởi tạo cung cấp nền tảng build, bảo mật, migration, routing và CI. Xem [bộ tài liệu dự án](docs/README.md), [SRS](docs/business/SRS.md) và [lộ trình](docs/roadmap.md).
+Tuần 2 đã tích hợp xác thực và danh mục REST. Xem [báo cáo kiểm chứng](docs/reports/week2-integration-report.md). Xem [bộ tài liệu dự án](docs/README.md), [SRS](docs/business/SRS.md) và [lộ trình](docs/roadmap.md).
 
 ## Công nghệ
 
@@ -164,4 +164,67 @@ npm.cmd run format:check
 | GET | `/swagger-ui.html` | `dev` |
 | GET | `/v3/api-docs` | `dev` |
 
-API nghiệp vụ sẽ dùng prefix `/api/v1`. Hiện tại security từ chối các yêu cầu ngoài danh sách trên. Profile `prod` tắt tài liệu API. Xem [quy ước API](docs/design/api.md).
+API-001 đến API-016 dùng /api/v1. POST /sessions công khai. Các thao tác khác cần Bearer JWT. Profile prod tắt Swagger. Xem [hợp đồng](docs/design/api.md).
+
+## Chạy Week 2 trên Windows
+
+Từ thư mục gốc với Docker Desktop đang chạy và `.env` đã cấu hình, dùng hai cửa sổ PowerShell. Cửa sổ thứ nhất chạy PostgreSQL và backend trên loopback. Khối này áp dụng cho cấu hình dev local, không in cấu hình đã nội suy.
+
+```powershell
+docker compose config --quiet
+if ($LASTEXITCODE) { throw 'Compose config failed' }
+docker compose up -d --no-recreate --wait postgres
+if ($LASTEXITCODE) { throw 'PostgreSQL unavailable' }
+$services = (docker compose config --format json | ConvertFrom-Json).services
+$cfg = $services.backend.environment
+$port = $services.postgres.ports[0].published
+$env:SPRING_PROFILES_ACTIVE = 'dev'
+$env:SERVER_ADDRESS = '127.0.0.1'
+$env:DB_URL = $cfg.DB_URL.Replace('postgres:5432',"127.0.0.1:$port")
+$env:DB_USERNAME = $cfg.DB_USERNAME
+$env:DB_PASSWORD = $cfg.DB_PASSWORD
+$env:SPRING_FLYWAY_URL = $env:DB_URL
+$env:SPRING_FLYWAY_USER = $cfg.SPRING_FLYWAY_USER
+$env:SPRING_FLYWAY_PASSWORD = $cfg.SPRING_FLYWAY_PASSWORD
+Set-Location backend
+.\gradlew.bat bootRun
+```
+
+Cửa sổ thứ hai chạy Vite. Dùng Node 22 theo CI. Máy kiểm thử có Node 22 riêng trên ổ D. Giữ nguyên Node toàn hệ thống.
+
+```powershell
+$node22 = 'D:\DevCache\sf-node22\node_modules\node-win-x64\bin'
+if (Test-Path "$node22\node.exe") { $env:Path = "$node22;$env:Path" }
+Set-Location frontend
+if (!(Test-Path node_modules)) { npm.cmd ci }
+$env:VITE_DATA_MODE = 'rest'
+npm.cmd run dev -- --host 127.0.0.1 --strictPort
+```
+
+Truy cập http://127.0.0.1:5173/login. Backend mặc định dùng cổng 8080. API client gọi /api/v1 qua proxy. JWT chỉ ở bộ nhớ, tải lại trang cần đăng nhập lại. Dừng Vite trước khi đổi sang `$env:VITE_DATA_MODE = 'preview'` và chạy lại lệnh dev. Dashboard, Inventory, Stock và History dùng dữ liệu mô phỏng trong preview. Chế độ REST hiển thị thông báo chưa có API tại các route này.
+
+### Seed và thông tin đăng nhập
+
+Trên máy đã tích hợp, database dev cổng 5432 đã có dữ liệu. Tài khoản `admin`, `manager1`, `manager2`, `staff1`, `staff2`, `staff3` dùng chung mật khẩu ngẫu nhiên dành riêng cho dev. Thứ tự kho là Hà Nội, Đà Nẵng, TP.HCM. Hai quản lý được gán lần lượt kho 1+2 và 3. Ba nhân viên được gán kho 1, kho 2+3 và không kho nào. Có 10 sản phẩm, 20 SKU với barcode 00001–00020.
+
+Credential nằm ngoài Git, được mã hóa bằng Windows DPAPI theo tài khoản và máy đã tạo. Để lấy mật khẩu trên chính máy này, chỉ dùng clipboard riêng tư, tắt đồng bộ và lịch sử clipboard trước. Chạy lệnh sau, dán vào trường mật khẩu rồi nhấn Enter trong PowerShell để xóa clipboard.
+
+```powershell
+$credential = Import-Clixml "$env:LOCALAPPDATA\SupplyFlow\dev-5432.xml"
+try {
+    Set-Clipboard -Value $credential.GetNetworkCredential().Password
+    Read-Host 'Dán mật khẩu vào SupplyFlow rồi nhấn Enter' | Out-Null
+} finally { Set-Clipboard -Value '' }
+```
+
+Với **database dev mới**, trước lần chạy backend đầu tiên, cung cấp `SF_BOOTSTRAP_PASSWORD` từ secret store hoặc dùng đoạn sau trong cửa sổ backend. Giữ mật khẩu đã chọn trong trình quản lý mật khẩu. Bật `SF_SEED_SAMPLE` chỉ khi cần dữ liệu mẫu.
+
+```powershell
+$bootstrap = Read-Host 'Mật khẩu dev từ 12 ký tự, tối đa 72 byte' -AsSecureString
+$env:SF_BOOTSTRAP_PASSWORD = [Net.NetworkCredential]::new('', $bootstrap).Password
+$env:SF_SEED_SAMPLE = 'true'
+```
+
+Seed chỉ chạy trong dev khi không có prod. Nếu đã có user, seed bỏ qua toàn bộ. Nếu có sản phẩm hoặc kho, seed không thêm bộ mẫu. Không đặt lại mật khẩu bằng cách chạy lại seed. Sau lần đầu, bỏ biến bootstrap khỏi môi trường chạy. Không dùng bộ mẫu cho production.
+
+Dev sinh cặp khóa RSA tạm khi không cung cấp khóa, restart làm JWT cũ mất hiệu lực. Ngoài dev, cung cấp đường dẫn file khóa PKCS#8 và public key X.509 qua `SF_PRIVATE_PEM`, `SF_PUBLIC_PEM`, mount read-only nếu chạy container. Cấu hình `SF_ISSUER`, `SF_AUDIENCE`, `SF_KID` và `SF_TTL_SECONDS` (mặc định 900 giây) theo môi trường. Không đưa khóa hay mật khẩu vào biến VITE_*.

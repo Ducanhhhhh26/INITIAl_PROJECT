@@ -16,3 +16,7 @@ Phạm vi và điều kiện nghiệm thu theo [SRS](business/SRS.md). Kiểm th
 ## Bổ sung Phase 1.3.1 · Frontend mock
 
 Sau tra cứu tồn kho, bổ sung quản lý barcode, quét và nhập Excel/CSV cho DRAFT nhập, xuất (FR-015/016). Kiểm tra bàn phím mô phỏng riêng với phần cứng USB. Ghi sổ, transaction và kiểm thử đồng thời của tuần 3 vẫn là hạng mục riêng.
+
+## 28/12/2026 · Tuần 2
+
+API-001–016, V2 identity và V3 catalog đã qua kiểm thử local. Xem [bằng chứng](reports/week2-integration-report.md). Tuần 3 bắt đầu từ SF-011, dự kiến V4. Giữ các luồng tồn kho và phiếu nháp ở preview đến khi có API thực.
