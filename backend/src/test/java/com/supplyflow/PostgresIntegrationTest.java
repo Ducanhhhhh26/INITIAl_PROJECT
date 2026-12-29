@@ -533,4 +533,86 @@ class PostgresIntegrationTest {
         }
         call("DELETE","suppliers/"+supplier,admin.token,null,405);
     }
+    @Test void dashboardCountsOnlyAssignedLowStockAndPostedHeaders() throws Exception {
+        var a=fixture();
+        var b=fixture();
+        var third=fixture();
+        for (var site : List.of(a,b)) {
+            var items=new java.util.ArrayList<>(List.of(line(a.sku,10),line(b.sku,20)));
+            if (site==b) items.add(line(third.sku,30));
+            var doc=call("POST","stock-documents",site.token,Map.of("warehouseId",site.warehouse,
+                "direction","IN","items",items),201);
+            post(site,"stock-documents/"+doc.get("id").asString(),201);
+        }
+        draft(a,"IN",7);
+        try (var c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),MIGRATION_USER,MIGRATION_PASSWORD);
+             var q=c.prepareStatement("UPDATE inventory_balances SET minimum_stock=31 WHERE warehouse_id=?")) {
+            for (var site : List.of(a,b)) {
+                q.setObject(1,site.warehouse);
+                assertThat(q.executeUpdate()).isEqualTo(site==a ? 2 : 3);
+            }
+        }
+        jdbc.update("UPDATE users SET role='MANAGER' WHERE id=?",a.user);
+        var data=call("GET","dashboards?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z",a.token,null,200);
+        assertThat(data.get("counts").get("lowStockSkuCount").asInt()).isEqualTo(2);
+        assertThat(data.get("alerts").size()).isEqualTo(2);
+        assertThat(data.get("warehouses").get(0).get("postedDocumentCount").asInt()).isOne();
+        post(a,draft(a,"OUT",10),201);
+        var after=call("GET","dashboards",a.token,null,200);
+        assertThat(after.get("counts").get("outOfStockSkuCount").asInt()).isOne();
+        assertThat(after.get("alerts").get(0).get("qty").asInt()).isZero();
+    }
+
+    @Test void dashboardScopesDatesUnitsAndDetails() throws Exception {
+        var f=fixture();
+        var outside=fixture();
+        var admin=fixture();
+        call("GET","dashboards",null,null,401);
+        call("GET","dashboards",f.token,null,403);
+        post(outside,draft(outside,"IN",91),201);
+        jdbc.update("UPDATE users SET role='MANAGER' WHERE id=?",f.user);
+        jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?",admin.user);
+        call("GET","dashboards?warehouseId="+outside.warehouse,f.token,null,403);
+        call("GET","dashboards?from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z",f.token,null,400);
+        draft(f,"IN",7);
+        var empty=call("GET","dashboards",f.token,null,200);
+        assertThat(empty.get("trend").size()).isZero();
+        assertThat(empty.get("warehouseCount").asInt()).isOne();
+        assertThat(empty.get("warehouses").get(0).get("postedDocumentCount").asInt()).isZero();
+        jdbc.update("UPDATE skus SET unit='kg' WHERE id=?",admin.sku);
+        var created=call("POST","stock-documents",f.token,Map.of("warehouseId",f.warehouse,"direction","IN",
+            "items",List.of(line(f.sku,100),line(admin.sku,2))),201);
+        String path="stock-documents/"+created.get("id").asString();
+        post(f,path,201);
+        String start=call("GET",path,f.token,null,200).get("postedAt").asString();
+        post(f,draft(f,"IN",50),201);
+        post(f,draft(f,"OUT",30),201);
+        try(var c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),MIGRATION_USER,MIGRATION_PASSWORD);
+            var q=c.prepareStatement("UPDATE inventory_balances SET minimum_stock=121 WHERE warehouse_id=? AND sku_id=?")){
+            q.setObject(1,f.warehouse);
+            q.setObject(2,f.sku);
+            q.executeUpdate();
+        }
+        var data=call("GET","dashboards?from="+start,f.token,null,200);
+        assertThat(data.get("counts").get("skuCount").asInt()).isEqualTo(2);
+        assertThat(data.get("counts").get("productCount").asInt()).isEqualTo(2);
+        assertThat(data.get("counts").get("lowStockSkuCount").asInt()).isOne();
+        assertThat(data.get("inventory").size()).isEqualTo(2);
+        assertThat(data.get("inventory").get(0).get("quantity").asString()).isEqualTo("120");
+        assertThat(data.get("alerts").size()).isOne();
+        assertThat(data.get("recent").size()).isEqualTo(4);
+        assertThat(data.get("topProducts").get(0).get("movementCount").asInt()).isEqualTo(3);
+        assertThat(data.get("warehouses").get(0).get("postedDocumentCount").asInt()).isEqualTo(3);
+        var before=call("GET","dashboards?to="+start,f.token,null,200);
+        assertThat(before.get("trend").size()).isZero();
+        assertThat(before.get("recent").size()).isZero();
+        assertThat(before.get("alerts").size()).isOne();
+        var overview=call("GET","dashboards?warehouseId="+f.warehouse,admin.token,null,200);
+        assertThat(overview.get("recent").size()).isZero();
+        assertThat(overview.get("alerts").size()).isZero();
+        assertThat(overview.get("counts")).isEqualTo(data.get("counts"));
+        jdbc.update("DELETE FROM user_warehouses WHERE user_id=?",f.user);
+        assertThat(call("GET","dashboards",f.token,null,200).get("warehouseCount").asInt()).isZero();
+        call("GET","dashboards?warehouseId="+f.warehouse,f.token,null,403);
+    }
 }

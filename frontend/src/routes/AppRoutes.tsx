@@ -1,3 +1,4 @@
+import { RestDashboard } from '../features/dashboard/RestDashboard'
 import { Purchasing } from '../features/purchasing/Purchasing'
 import { StockInput } from '../features/stockInput/StockInput'
 import { Inventory } from '../features/inventory/Inventory'
@@ -99,7 +100,7 @@ export function AppRoutes() {
     '/stock/in': <StockInput key={'in' + user?.id} direction="IN" />,
     '/stock/out': <StockInput key={'out' + user?.id} direction="OUT" />,
     '/stock/movements': <Inventory history />,
-    ...(preview ? { '/dashboard': <Dashboard /> } : {}),
+    '/dashboard': preview ? <Dashboard /> : <RestDashboard />,
   }
   const forbidden = (
     <section role="alert" className="panel p-6">

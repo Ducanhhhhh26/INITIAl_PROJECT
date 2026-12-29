@@ -275,3 +275,7 @@ V3 đã thêm skus.barcode nullable và ràng buộc duy nhất cho giá trị c
 Runtime chỉ SELECT và INSERT movement, có thể thay dòng DRAFT bằng DELETE và INSERT, chỉ UPDATE các cột chỉ định trên header và balance. Kiểm tra trạng thái và cấm thay đổi POSTED thuộc service. Migrator sở hữu bảng. Chưa có cột nguồn PO. SKU được khóa FOR SHARE trong lúc ghi. Thay đổi mã hoặc đơn vị cần khóa SKU FOR UPDATE và kiểm tra balance đã có giao dịch kể cả khi tồn về 0.
 
 V5 giữ khóa duy nhất trên purchase_order_id của phiếu và purchase_order_item_id của dòng. Hai khóa ngoại cho phép NULL để bảo toàn chứng từ trực tiếp. Mỗi SKU chỉ xuất hiện một lần trên một PO. Runtime không có quyền xóa PO hay nhà cung cấp. Chỉ thay dòng trong DRAFT qua service.
+
+### Phase 5.1 · Dashboard
+
+Không cần migration. Chỉ đếm header POSTED cho KPI phiếu. Biểu đồ và xếp hạng dùng liên kết header → dòng → movement duy nhất. Không UNION số nhận PO vào số nhập. Tồn lấy từ inventory_balances theo đơn vị SKU. Các truy vấn nhóm trong PostgreSQL, không truy vấn riêng từng kho. Dùng chỉ mục hiện có trên kho, thời gian ghi sổ và khóa ngoại dòng. Chưa đo tải lớn.

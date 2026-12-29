@@ -45,7 +45,18 @@ public final class ChromeStockQa {
                 var backend = server.start();
                 try {
                     awaitHealth(backend);
-                    for (String suite : List.of("week2","week3","week4")) {
+                    for (String suite : List.of("week2","week3","week4","dashboard")) {
+                        if (!restart && suite.equals("dashboard")) {
+                            try (var c=java.sql.DriverManager.getConnection(postgres.getJdbcUrl(),"supplyflow_migrator",migration);
+                                 var q=c.createStatement()) {
+                                int changed=q.executeUpdate("""
+                                    UPDATE inventory_balances SET minimum_stock=121
+                                    WHERE warehouse_id=(SELECT id FROM warehouses WHERE name='Kho Hà Nội')
+                                      AND sku_id=(SELECT id FROM skus WHERE barcode='00001')
+                                    """);
+                                if (changed!=1) throw new AssertionError("Dashboard fixture missing");
+                            }
+                        }
                         var test = new ProcessBuilder("node","qa/"+suite+".mjs")
                             .directory(Path.of("../frontend").toFile()).inheritIO();
                         var qa = test.environment();
@@ -74,7 +85,9 @@ public final class ChromeStockQa {
                  SELECT b.on_hand, count(*), sum(CASE WHEN m.direction='IN' THEN m.quantity ELSE -m.quantity END),
                      count(d.purchase_order_id), count(DISTINCT d.id),
                      (SELECT count(*) FROM audit_logs a WHERE a.warehouse_id=b.warehouse_id
-                         AND a.action='PO_RECEIVED' AND a.result='SUCCESS')
+                         AND a.action='PO_RECEIVED' AND a.result='SUCCESS'),
+                     sum(m.quantity) FILTER (WHERE m.direction='IN'),
+                     sum(m.quantity) FILTER (WHERE m.direction='OUT')
                  FROM inventory_balances b JOIN warehouses w ON w.id=b.warehouse_id
                  JOIN skus s ON s.id=b.sku_id
                  JOIN stock_documents d ON d.warehouse_id=w.id AND d.status='POSTED'
@@ -86,7 +99,8 @@ public final class ChromeStockQa {
                  GROUP BY b.warehouse_id,b.on_hand
                  """)) {
             if (!rows.next() || rows.getLong(1)!=120 || rows.getInt(2)!=3 || rows.getLong(3)!=120
-                || rows.getInt(4)!=1 || rows.getInt(5)!=3 || rows.getInt(6)!=1 || rows.next())
+                || rows.getInt(4)!=1 || rows.getInt(5)!=3 || rows.getInt(6)!=1
+                || rows.getLong(7)!=150 || rows.getLong(8)!=30 || rows.next())
                 throw new AssertionError("Stock, PO and audit disagree");
             System.out.println("PASS QA ledger and audit");
         }

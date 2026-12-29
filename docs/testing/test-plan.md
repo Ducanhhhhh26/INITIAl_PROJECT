@@ -47,3 +47,7 @@ chromeStockQa chạy thêm qa/week4.mjs trên cùng Testcontainers. Kịch bản
 ## QA tuần 5
 
 Dùng cùng lệnh chromeStockQa ở trên. Trong PostgreSQL độc lập, kiểm tra kho Hà Nội, barcode 00001. Nhận đủ PO 100, nhập trực tiếp 50, xuất 30. Trước và sau restart, tồn phải là 120, tổng có dấu là 120, có đúng 3 phiếu POSTED và 3 movement. Chỉ một phiếu liên kết PO. Kiểm tra 3 sự kiện STOCK_POSTED cùng actor và kho với chứng từ, 1 PO_RECEIVED. Không cộng thêm 100 từ header PO. Kiểm tra OQ-004 và OQ-009 qua purchaseReceiptIsAtomicAndUnique.
+
+## Phase 5.1 · Dashboard
+
+Chạy gradlew.bat clean build test integrationTest và gradlew.bat chromeStockQa với môi trường Chrome ở mục QA tuần 3. AnalyticsScopeTest và dashboardScopesDatesUnitsAndDetails kiểm tra 401/403, quyền kho, thu hồi quyền, khoảng nửa mở, DRAFT, hai đơn vị, cảnh báo và phiếu nhiều dòng. Runner đặt ngưỡng 121 cho SKU QA tại Hà Nội trong Testcontainers sau khi hoàn thành luồng nhận 100, nhập 50 và xuất 30. dashboard.mjs đối chiếu KPI, PO, cảnh báo, trạng thái rỗng, lỗi 503, thử lại và 4 chiều rộng trước và sau restart. verifyLedger đối chiếu số liệu SQL độc lập. Không đặt ngưỡng trên dev.

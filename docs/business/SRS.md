@@ -91,7 +91,7 @@ Các FR là baseline đề xuất. Xem [quy tắc đã chốt](#10-business-rule
 | FR-010 | P0 | **Lập và duyệt PO.** Lập PO cho một kho, trình duyệt và duyệt trước khi nhận. | purchasing |
 | FR-011 | P0 | **Nhận hàng theo PO.** Nhận toàn bộ số lượng đã duyệt vào kho của PO. | purchasing, stock, inventory |
 | FR-012 | P0 | **Ghi Audit Log.** Lưu dấu thao tác quản trị và chuyển trạng thái thành công. | audit |
-| FR-013 | P1 | **Xem Dashboard.** Xem số SKU dưới ngưỡng và số phiếu đã ghi sổ theo kho. | dashboard |
+| FR-013 | P1 | **Xem Dashboard (đã duyệt Phase 5.1).** Tổng hợp danh mục, kho, tồn theo đơn vị, số SKU dưới ngưỡng và hết hàng, số phiếu POSTED, xu hướng nhập xuất, top sản phẩm và trạng thái PO. MANAGER có thêm danh sách cảnh báo và biến động trong kho được cấp. | dashboard |
 | FR-014 | P1 | **Tra cứu Audit Log.** Lọc audit theo thời gian, actor hoặc thao tác. | audit |
 | FR-015 | PO duyệt 1.3.1 | ADMIN quản lý một barcode tùy chọn, duy nhất trên SKU toàn hệ thống. MANAGER và STAFF quét vào phiếu trực tiếp DRAFT trong kho được giao. | product, stock |
 | FR-016 | PO duyệt 1.3.1 | MANAGER và STAFF xem trước, kiểm tra và xác nhận nhập hàng loạt Excel/CSV vào cùng DRAFT. | stock, inventory |
@@ -806,7 +806,7 @@ Các lựa chọn dưới đây là đề xuất. Chốt các mục P0 trước 
 | OQ-005 | API trả gì khi retry sau mất phản hồi? Cách nhận diện cùng một yêu cầu và xử lý khóa hoặc deadlock? | Dựa vào định danh chứng từ và kiểm tra trạng thái trong transaction. Chốt cách phản hồi replay, khóa đồng thời và retry ở thiết kế API/database. | Solution Architect, Product Owner | BR-006 đến BR-009, FR-006, FR-007, FR-011 |
 | OQ-006 | Nếu ghi audit lỗi thì thao tác nguồn có được commit? Audit bắt buộc sự kiện nào, giữ bao lâu, xử lý sự kiện thất bại và quyền đọc thế nào? | P0 ghi thay đổi quyền, danh mục và chuyển trạng thái quan trọng. P1 tra cứu có lọc cho ADMIN. Dữ liệu lưu đủ truy vết và tránh secret. | Product Owner, quản trị hệ thống | BR-016, FR-012, FR-014, NFR-006 |
 | OQ-007 | Danh mục đã sử dụng được ngừng hoạt động thế nào? Có được xóa bản ghi chưa tham chiếu? | Từ chối mọi xóa đã có giao dịch. Xác nhận tác động của ngừng hoạt động tới DRAFT và chứng từ trước khi mở thao tác này. | Product Owner, vận hành kho | BR-011, FR-003, FR-004, FR-009 |
-| OQ-008 | Chốt ưu tiên P0/P1, chỉ số dashboard, bộ dữ liệu và mục tiêu tải nào cho nghiệm thu sáu tuần? Chốt cấu hình máy, tỷ lệ lỗi cho phép, cách đếm cùng SKU ở nhiều kho và mốc thời gian lọc? | Ưu tiên cảnh báo tại màn hình tồn và audit cơ bản. Dashboard P1 chỉ gồm SKU dưới ngưỡng và số phiếu POSTED. Dùng tải tham chiếu tại NFR-004 để thảo luận. | Product Owner, Solution Architect | FR-005, FR-012 đến FR-014, NFR-004 |
+| OQ-008 | Chốt ưu tiên P0/P1, chỉ số dashboard, bộ dữ liệu và mục tiêu tải nào cho nghiệm thu sáu tuần? Chốt cấu hình máy, tỷ lệ lỗi cho phép, cách đếm cùng SKU ở nhiều kho và mốc thời gian lọc? | Ưu tiên cảnh báo tại màn hình tồn và audit cơ bản. Phase 5.1 mở rộng chỉ số theo API-034. Đếm SKU khác nhau trong phạm vi, đếm phiếu theo header POSTED và phân ngày theo UTC+7. Dùng tải tham chiếu tại NFR-004 để thảo luận. | Product Owner, Solution Architect | FR-005, FR-012 đến FR-014, NFR-004 |
 | OQ-009 · Chốt | Dòng chứng từ | PO có ít nhất một dòng và mỗi SKU chỉ xuất hiện một lần. API trả 422 khi trùng. Phiếu trực tiếp giữ quy tắc tuần 3, gộp SKU, cho lưu nháp rỗng và cấm ghi sổ khi rỗng. | Product Owner | FR-006–007, FR-010–011 |
 
 **Phân loại để chốt quyết định**

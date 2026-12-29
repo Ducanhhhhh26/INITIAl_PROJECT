@@ -9,7 +9,45 @@ export type Session = {
   warehouseIds: string[]
 }
 export type Dashboard = {
+  warehouseCount: number
+  counts: {
+    productCount: number
+    skuCount: number
+    lowStockSkuCount: number
+    outOfStockSkuCount: number
+  }
+  inventory: { unit: string; quantity: string }[]
+  purchaseOrders: Record<
+    'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'RECEIVED',
+    number
+  >
+  topProducts: { productId: string; product: string; movementCount: number }[]
+  trend: { day: string; unit: string; inbound: string; outbound: string }[]
+  recent: {
+    id: string
+    documentId: string
+    warehouse: string
+    product: string
+    sku: string
+    quantity: number
+    unit: string
+    direction: 'IN' | 'OUT'
+    postedAt: string
+  }[]
+  alerts: {
+    warehouseId: string
+    skuId: string
+    name: string
+    product: string
+    sku: string
+    qty: number
+    min: number | null
+    unit: string
+  }[]
   warehouses: {
+    name: string
+    inbound: number
+    outbound: number
     warehouseId: string
     lowStockSkuCount: number
     postedDocumentCount: number

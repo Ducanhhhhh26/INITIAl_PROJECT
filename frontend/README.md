@@ -4,7 +4,7 @@ Mặc định dùng REST cho login, logout, Product, SKU, Warehouse, User, tồn
 
 Từ thư mục `frontend`, chạy `npm run dev` và mở [trang đăng nhập](http://localhost:5173/login). Dùng `trung.nguyen` và một chuỗi thử bất kỳ có ít nhất một ký tự khác khoảng trắng. Không nhập mật khẩu thật.
 
-Bản xem thử dùng dữ liệu mô phỏng cho cả đăng nhập và dashboard. Cờ trong sessionStorage chỉ duy trì điều hướng trong tab, không có giá trị xác thực. Không dùng bản này để bảo vệ dữ liệu. Dashboard REST API-034 chưa triển khai. Backend xác thực và giới hạn quyền theo kho. Không lưu JWT vào sessionStorage.
+Bản xem thử dùng dữ liệu mô phỏng cho cả đăng nhập và dashboard. Cờ trong sessionStorage chỉ duy trì điều hướng trong tab, không có giá trị xác thực. Không dùng bản này để bảo vệ dữ liệu. Dashboard REST dùng API-034 cho ADMIN và MANAGER. Các số liệu mẫu chỉ thuộc preview. Backend xác thực và giới hạn quyền theo kho. Không lưu JWT vào sessionStorage.
 
 ## Đối chiếu [SupplyFlow Enterprise WMS](https://stitch.withgoogle.com/projects/589103091795619021)
 

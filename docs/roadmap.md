@@ -32,3 +32,7 @@ SF-011–015 đã triển khai nhập và xuất trực tiếp, tồn theo kho�
 ## Tuần 5 · Tích hợp MVP và ghi audit P0
 
 Đối chiếu quy trình mua hàng, nhập xuất, tồn và sự kiện theo FR-012. Xem [báo cáo tuần 5](reports/week5-report.md). FR-013 và FR-014 là P1 theo SRS.
+
+## Phase 5.1 · Dashboard REST & Analytics
+
+FR-013 và API-034 đã được duyệt. Xem [báo cáo Dashboard](reports/phase5-1-dashboard-report.md). FR-014 và API-035–036 chưa triển khai.

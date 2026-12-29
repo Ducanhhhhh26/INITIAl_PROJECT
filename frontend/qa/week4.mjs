@@ -105,8 +105,15 @@ try {
   await row.waitFor()
   assert.equal(await row.locator('td').nth(3).innerText(), '120')
   await page.getByLabel('Lịch sử SF-00001-S').click()
-  await page.locator('tbody tr').first().waitFor()
-  assert.equal(await page.locator('tbody tr').count(), 3)
+  await page.waitForURL(
+    (url) =>
+      url.searchParams.has('skuId') && !url.searchParams.has('warehouseId'),
+  )
+  const movements = page
+    .locator('.movement-log tbody tr')
+    .filter({ hasText: 'SF-00001-S' })
+  await movements.nth(2).waitFor()
+  assert.equal(await movements.count(), 3)
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     assert(

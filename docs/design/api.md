@@ -1,8 +1,8 @@
 # SF-003 · Hợp đồng REST SupplyFlow
 
-**Bản đề xuất 1.0.** Base URL `/api/v1`. [SRS](../business/SRS.md) mục 7, 9–14 và 18 điều khiển hành vi. Đây là thiết kế đích, chưa phải danh sách API đang chạy. API-001 đến API-033 hỗ trợ P0 đề xuất. API-034 đến API-036 chỉ triển khai khi duyệt P1. FR-012 là hành vi nội bộ.
+**Bản đề xuất 1.0.** Base URL `/api/v1`. [SRS](../business/SRS.md) mục 7, 9–14 và 18 điều khiển hành vi. Đây là thiết kế đích, chưa phải danh sách API đang chạy. API-001 đến API-033 hỗ trợ P0 đề xuất. API-034 đã được duyệt trong Phase 5.1. API-035 và API-036 chưa mở. FR-012 là hành vi nội bộ.
 
-Tuần 2 đã kiểm tra API-001 đến API-016 trên PostgreSQL. Tuần 3 đã triển khai API-017 đến API-023 cho nhập và xuất trực tiếp. API-024–033 đã có trong bản local tuần 4. API-034–036 vẫn là thiết kế. Xem [báo cáo](../reports/week2-integration-report.md).
+Tuần 2 đã kiểm tra API-001 đến API-016 trên PostgreSQL. Tuần 3 đã triển khai API-017 đến API-023 cho nhập và xuất trực tiếp. API-024–033 đã có trong bản local tuần 4. API-034 dùng dữ liệu PostgreSQL. API-035–036 vẫn là thiết kế. Xem [báo cáo](../reports/week2-integration-report.md).
 
 ## 1. Quy ước áp dụng cho từng endpoint
 
@@ -10,7 +10,7 @@ Tuần 2 đã kiểm tra API-001 đến API-016 trên PostgreSQL. Tuần 3 đã 
 - A = ADMIN, M = MANAGER, S = STAFF. Public chỉ cho đăng nhập. H = toàn hệ thống trong đúng thao tác. K = chỉ kho được cấp. T = chỉ đọc danh mục chung. Với H/K hoặc H/T, H dành cho A. Quyền theo đề xuất OQ-001/004. Thiếu quyền thao tác trả 403 ngay cả khi có quyền kho. K không có kho trả danh sách rỗng hoặc tổng hợp rỗng, chỉ định một kho ngoài quyền trả 403. Kiểm tra kho hiện tại của tài nguyên và cả kho đích trên lệnh sửa. Lọc phạm vi trước khi đếm. Không dựa vào dữ liệu từ trình duyệt để cấp quyền.
 - Mọi endpoint trừ API-001 yêu cầu `Authorization: Bearer <JWT>`. Phiên hết hiệu lực trả 401. API-002 thu hồi đúng jti. GET không thay đổi dữ liệu. Không lưu đệm phản hồi có thông tin phiên. Xem [ADR 0002](../adr/0002-jwt-sessions.md).
 - Path chỉ có `{id}` nếu xuất hiện, là UUID của tài nguyên ngay trước nó. ID trong cột cuối biểu thị 404 khi không tìm thấy. V yêu cầu version hiện tại, sai trả 409 VERSION_CONFLICT. D yêu cầu DRAFT, sai trả 409 INVALID_STATE. P cho phép page và size. Các tên tham số khác trong cột query là bộ lọc tùy chọn. Không có tham số ngầm khác.
-- page là số nguyên từ 0 mặc định 0, size từ 1 đến 100 mặc định 20. `Page<X>` gồm items là mảng X, page, size và totalElements trong phạm vi. Sắp xếp ID tăng dần, riêng lịch sử và audit theo thời điểm giảm dần rồi ID tăng dần. Trang vượt cuối trả mảng rỗng. Bộ lọc kết hợp AND. ID dạng UUID, code và action khớp chính xác, direction và status theo enum tài nguyên. from bao gồm, to loại trừ, RFC 3339 UTC, bỏ trống tức không giới hạn phía đó. Khi có cả hai cần from < to. Dashboard chỉ áp dụng kỳ cho số phiếu POSTED. Quy tắc thời gian chờ OQ-008.
+- page là số nguyên từ 0 mặc định 0, size từ 1 đến 100 mặc định 20. `Page<X>` gồm items là mảng X, page, size và totalElements trong phạm vi. Sắp xếp ID tăng dần, riêng lịch sử và audit theo thời điểm giảm dần rồi ID tăng dần. Trang vượt cuối trả mảng rỗng. Bộ lọc kết hợp AND. ID dạng UUID, code và action khớp chính xác, direction và status theo enum tài nguyên. from bao gồm, to loại trừ, RFC 3339 UTC, bỏ trống tức không giới hạn phía đó. Khi có cả hai cần from < to. Dashboard áp dụng kỳ cho phiếu POSTED và biến động liên quan.
 - Mọi endpoint có thể trả 400 cho cú pháp, kiểu dữ liệu, UUID hoặc query sai, 500 khi lỗi bất ngờ và 503 khi tài nguyên tạm thời không sẵn sàng. API được bảo vệ có 401/403. Body ghi sai Content-Type trả 415, thiếu dữ liệu bắt buộc hoặc vi phạm điều kiện giá trị trả 422. Trạng thái cạnh tranh trả 409. Các mã trong bảng bổ sung cho quy tắc này. 204 không có nội dung. 201 cho tạo tài nguyên hoặc ghi nhận lần chuyển trạng thái, body là kết quả sau commit.
 - BR-010 áp dụng mọi thao tác. BR-016 theo OQ-006 áp dụng thay đổi tài khoản, quyền, danh mục, ghi sổ, trình, duyệt và nhận PO. Tra cứu audit tách khỏi ghi audit. Mã FR và BR trong bảng dùng dạng đầy đủ. Mỗi FR liên kết TC cùng số trong [SDD](SDD.md).
 
@@ -92,7 +92,7 @@ PO phải có dòng và từ chối trùng skuId với 422. DRAFT trực tiếp 
 | Po | id, warehouseId, supplierId, status DRAFT/PENDING_APPROVAL/APPROVED/RECEIVED, version, items là mảng Item |
 | PoView | MANAGER nhận Po. STAFF chỉ nhận id, warehouseId, status, version và items của PO APPROVED, không lọc supplierId. |
 | Received | purchaseOrderId, status RECEIVED, version của PO, stockDocumentId của phiếu nhập đã POSTED |
-| Dashboard | warehouses là mảng {warehouseId, lowStockSkuCount, postedDocumentCount}. Đếm riêng từng kho, mỗi phiếu một lần. Cách tổng hợp liên kho chờ OQ-008. |
+| Dashboard | warehouses là mảng {warehouseId, lowStockSkuCount, postedDocumentCount}. Đếm riêng từng kho, mỗi phiếu một lần. Xem phần API-034 bên dưới. |
 | Audit | id, actorId?, action, objectType, objectId, occurredAt, warehouseId?, result |
 
 ### Cạnh tranh và lỗi
@@ -293,3 +293,20 @@ Tệp ở lại trình duyệt. API-018/021 nhận items đã gộp theo skuId v
 API-024–033 theo bảng trên. Bản thử nghiệm yêu cầu ít nhất một dòng và mỗi SKU xuất hiện một lần trên PO. Nhận hàng dùng đúng ID dòng PO cuối cùng sau khi lưu DRAFT. Sai tập dòng hoặc số lượng trả 422. Đơn chưa duyệt trả 409 INVALID_STATE. Nhận lại trả 409 ALREADY_RECEIVED. API-019 hỗ trợ lọc purchaseOrderId trên các kho được cấp, kể cả sau khi STAFF không còn quyền đọc PO.
 
 OQ-004 đã chốt. Giới hạn duyệt cho MANAGER khác người lập, có quyền tại kho nhận. Tự duyệt trả 403. Chưa có API hủy hoặc từ chối.
+
+### API-034 · Dashboard REST
+
+GET /api/v1/dashboards nhận warehouseId tùy chọn cùng from (bao gồm) và to (loại trừ) là thời điểm UTC. Bỏ một đầu để truy vấn không giới hạn phía đó. from >= to hoặc tham số sai kiểu trả 400. Ngày biểu đồ theo UTC+7. Kho không tồn tại không có số liệu, MANAGER chọn kho ngoài quyền nhận 403. STAFF nhận 403, thiếu phiên nhận 401.
+
+| Trường | Nội dung |
+| --- | --- |
+| warehouses, warehouseCount | Mỗi kho có warehouseId, name, lowStockSkuCount, postedDocumentCount, inbound và outbound. Kho không có phiếu vẫn xuất hiện. |
+| counts | productCount, skuCount, lowStockSkuCount, outOfStockSkuCount. ADMIN xem toàn hệ thống có tổng danh mục. Trong phạm vi kho, đếm ID khác nhau có balance. Một SKU có thể hết tại một kho và còn hàng tại kho khác. |
+| inventory | Tổng tồn hiện tại theo từng unit, quantity là chuỗi số nguyên để bảo toàn tổng lớn. |
+| purchaseOrders | Số đơn hiện tại theo DRAFT, PENDING_APPROVAL, APPROVED, RECEIVED. |
+| trend | Mỗi ngày phát sinh và đơn vị có day, unit, inbound, outbound. Tổng số lượng là chuỗi nguyên. |
+| topProducts | Tối đa 5 sản phẩm xếp theo số dòng movement, gồm productId, product, movementCount. Không cộng số lượng khác đơn vị. |
+| alerts | MANAGER xem tối đa 10 cặp kho–SKU hết hàng hoặc dưới ngưỡng, ưu tiên hết hàng. min null nếu chưa cấu hình. |
+| recent | MANAGER xem 5 movement mới nhất trong kỳ, kèm chứng từ, kho, sản phẩm, SKU, đơn vị, hướng, số lượng và thời gian. |
+
+ADMIN nhận hai mảng chi tiết rỗng. Khoảng thời gian chỉ giới hạn phiếu đã ghi sổ, xu hướng, xếp hạng và giao dịch gần đây. Tồn, cảnh báo, danh mục và trạng thái PO luôn là hiện tại.
