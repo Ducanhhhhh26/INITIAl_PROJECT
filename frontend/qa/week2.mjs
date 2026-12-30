@@ -11,7 +11,7 @@ assert(
     env.DEV_BACKEND_URL === 'http://127.0.0.1:8189',
 )
 const server = await createServer({
-  server: { host: '127.0.0.1', strictPort: true },
+  server: { host: '127.0.0.1', port: 5189, hmr: false },
 })
 await server.listen()
 let browser
@@ -48,7 +48,7 @@ try {
     await click('Lưu')
     await page.waitForSelector('dialog[open]', { state: 'hidden' })
   }
-  await page.goto('http://127.0.0.1:5173/login')
+  await page.goto(server.resolvedUrls.local[0] + 'login')
   const id = env.SF_QA_ID
   const product = 'QA-' + id,
     warehouse = 'Kho QA ' + id,
@@ -63,6 +63,17 @@ try {
       .click()
   }
   await login('admin')
+  await page.getByText('Dữ liệu REST', { exact: true }).first().waitFor()
+  const firstCode = await page.locator('main tbody tr td').first().innerText()
+  assert.match(firstCode, /^SP-\d{5,}$/)
+  const productSearch = page.getByPlaceholder('Tìm sản phẩm, SKU hoặc mã vạch')
+  await productSearch.fill(firstCode.toLowerCase())
+  await page
+    .locator('main aside')
+    .getByText(firstCode, { exact: true })
+    .waitFor()
+  assert.equal(await page.locator('main tbody tr').count(), 1)
+  await productSearch.fill('')
   if (!env.SF_RECHECK) {
     await click('Thêm sản phẩm')
     await save({ name: product })
@@ -83,10 +94,24 @@ try {
     await click('Hủy')
     await go('/warehouses')
     await click('Thêm kho hàng')
-    await save({ name: warehouse })
+    await page.check('dialog[open] input[name=active]')
+    await save({ name: warehouse, regionCode: 'qa', address: 'QA 01' })
+    await page
+      .getByPlaceholder('Tìm tên, mã kho hoặc địa chỉ')
+      .fill('kho-qa-001')
+    const detail = page.locator('main aside')
+    await detail.getByText('QA 01').waitFor()
+    await detail.getByText('Đang hoạt động').waitFor()
+    await detail.getByLabel('Chỉnh sửa kho').click()
+    await save({ address: 'QA 02' })
+    await detail.getByText('QA 02').waitFor()
+    await click('Thêm kho hàng')
+    await save({ name: 'QA pagination', regionCode: 'qa' })
+    await detail.getByText('KHO-QA-002', { exact: true }).waitFor()
+    await detail.getByText('QA pagination', { exact: true }).waitFor()
     await go('/users')
     await click('Thêm người dùng')
-    await page.getByLabel(warehouse, { exact: true }).check()
+    await page.getByLabel(warehouse + ' · KHO-QA-001', { exact: true }).check()
     await save({ username: staff, password: env.SF_QA_PASSWORD })
     await logout()
     await login(staff)

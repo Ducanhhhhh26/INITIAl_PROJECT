@@ -1,4 +1,4 @@
-import { collect } from '../../api/catalog'
+import { collect, siteLabel } from '../../api/catalog'
 import type { Movement, Pair } from '../../api/inventory'
 import { master } from '../../api/master'
 import { pairKey } from './stock'
@@ -13,15 +13,17 @@ export async function readStock(warehouseId?: string) {
     collect((p) => inventory.movements({ ...p, warehouseId })),
   ])
   const bySku = new Map(skus.map((s) => [s.id, s]))
-  const names = new Map(products.map((p) => [p.id, p.name]))
-  const sites = new Map(warehouses.map((w) => [w.id, w.name]))
+  const names = new Map(
+    products.map((p) => [p.id, p.name + ' · ' + p.productCode]),
+  )
+  const sites = new Map(warehouses.map((w) => [w.id, siteLabel(w)]))
   function describe(row: Pair) {
     const sku = bySku.get(row.skuId)
     return {
-      sku: sku?.code ?? row.skuId,
+      sku: sku?.code ?? '—',
       unit: sku?.unit ?? '—',
-      warehouse: sites.get(row.warehouseId) ?? row.warehouseId,
-      product: sku ? (names.get(sku.productId) ?? sku.productId) : '—',
+      warehouse: sites.get(row.warehouseId) ?? '—',
+      product: sku ? (names.get(sku.productId) ?? '—') : '—',
       productId: sku?.productId,
     }
   }
@@ -39,7 +41,7 @@ export async function readStock(warehouseId?: string) {
     movements: movements.map((m) => ({
       ...m,
       ...describe(m),
-      reference: master.reference(m.stockDocumentId),
+      reference: m.documentCode,
     })),
   }
 }
@@ -48,7 +50,8 @@ export type StockRow = Records['balances'][number]
 export type HistoryRow = Records['movements'][number]
 export function matches(row: StockRow | HistoryRow, q: string) {
   const values = [row.product, row.sku, row.warehouse]
-  if ('reference' in row) values.push(row.reference, row.stockDocumentId)
+  if ('reference' in row)
+    values.push(row.reference, row.orderCode ?? '', row.stockDocumentId)
   return values.some((v) =>
     v.toLocaleLowerCase('vi').includes(q.trim().toLocaleLowerCase('vi')),
   )

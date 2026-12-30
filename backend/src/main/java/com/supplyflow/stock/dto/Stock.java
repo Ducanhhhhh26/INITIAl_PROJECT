@@ -13,9 +13,10 @@ public final class Stock {
     public enum Status { DRAFT, POSTED }
     public record Item(UUID id, UUID skuId, long quantity) {}
     public record Doc(UUID id, UUID warehouseId, Direction direction, Status status, long version,
-                      Instant postedAt, UUID purchaseOrderId, List<Item> items) {}
+                      Instant postedAt, UUID purchaseOrderId, List<Item> items, String documentCode, String orderCode) {}
     public record Movement(UUID id, UUID warehouseId, UUID skuId, UUID stockDocumentId,
-                           UUID stockDocumentItemId, Direction direction, long quantity, Instant postedAt, UUID postedBy) {}
+                           UUID stockDocumentItemId, Direction direction, long quantity, Instant postedAt, UUID postedBy,
+                           String documentCode, String postedByUsername, String orderCode) {}
 
     public record Draft(UUID warehouseId, Direction direction, long version, SortedMap<UUID,Long> lines) {
         public static Draft parse(Map<String,Object> body,boolean create) {

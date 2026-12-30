@@ -1,5 +1,5 @@
-﻿import { master, preview as mockMode } from '../../api/master'
-import { collect } from '../../api/catalog'
+import { master, preview as mockMode } from '../../api/master'
+import { collect, siteLabel } from '../../api/catalog'
 import { asProblem } from '../../api/problem'
 import { useList } from '../master/Controls'
 import { type RemoteData } from './draft'
@@ -82,7 +82,9 @@ function Editor({
         warehouses.some((w) => w.id === d.warehouseId),
     )
   const stock = available(doc.warehouseId, remote)
-  const products = new Map(db.products.map((p) => [p.id, p.name])),
+  const products = new Map(
+      db.products.map((p) => [p.id, p.name + ' · ' + p.productCode]),
+    ),
     skus = new Map(db.skus.map((s) => [s.id, s]))
   function change(fn: (d: Draft) => Draft, text: string, modified = true) {
     try {
@@ -125,6 +127,8 @@ function Editor({
       !window.confirm(
         'Xác nhận ghi sổ ' +
           (direction === 'IN' ? 'nhập' : 'xuất') +
+          ' · ' +
+          draft.documentCode +
           ' tại ' +
           warehouses.find((w) => w.id === draft.warehouseId)?.name +
           ' · ' +
@@ -151,7 +155,7 @@ function Editor({
         return
       }
       const result = await master.documents.post(payload)
-      const text = 'Đã ghi sổ · ' + result.id
+      const text = 'Đã ghi sổ · ' + result.documentCode
       const next = {
         ...remote,
         drafts: remote.drafts.filter((d) => d.id !== result.id),
@@ -262,7 +266,7 @@ function Editor({
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <h2 className="text-title-md">
             {direction === 'OUT' ? 'Phiếu xuất' : 'Phiếu nhập'}{' '}
-            <span className="text-primary">· DRAFT</span>
+            {doc.documentCode} <span className="text-primary">· DRAFT</span>
           </h2>
           <button className="secondary" onClick={() => open(fresh())}>
             <Icon name="add" />
@@ -286,7 +290,7 @@ function Editor({
               <option value="">Chọn kho</option>
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.name}
+                  {siteLabel(w)}
                 </option>
               ))}
             </select>
@@ -301,8 +305,11 @@ function Editor({
               <option value="">Phiếu mới</option>
               {saved.map((d) => (
                 <option value={d.id} key={d.id}>
-                  {warehouses.find((w) => w.id === d.warehouseId)?.name} ·{' '}
-                  {d.id.slice(0, 8)} · {d.items.length} SKU
+                  {warehouses
+                    .filter((w) => w.id === d.warehouseId)
+                    .map(siteLabel)
+                    .join('')}{' '}
+                  · {d.documentCode ?? 'Nháp'} · {d.items.length} SKU
                 </option>
               ))}
             </select>

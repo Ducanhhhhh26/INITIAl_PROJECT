@@ -119,7 +119,7 @@ function UserEditor({
               defaultChecked={row?.warehouseIds.includes(w.id)}
               value={w.id}
             />
-            {w.name}
+            {w.name} · {w.warehouseCode}
           </label>
         ))}
       </fieldset>
@@ -241,7 +241,7 @@ export function Users() {
                 ? 'Toàn hệ thống'
                 : data.locations
                     .filter((w) => row.warehouseIds.includes(w.id))
-                    .map((w) => w.name)
+                    .map((w) => w.name + ' · ' + w.warehouseCode)
                     .join(', ') || 'Chưa gán kho'}
             </td>
             <td>

@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 const { chromium } = createRequire(import.meta.url)('playwright-core')
 assert(env.SF_QA_PASSWORD && env.DEV_BACKEND_URL === 'http://127.0.0.1:8189')
 const server = await createServer({
-  server: { host: '127.0.0.1', strictPort: true },
+  server: { host: '127.0.0.1', port: 5189, hmr: false },
 })
 await server.listen()
 let browser
@@ -18,7 +18,7 @@ try {
   const click = (name) =>
     page.getByRole('button', { name, exact: true }).click()
   async function login(user, path = '/purchase-orders') {
-    await page.goto('http://127.0.0.1:5173/login')
+    await page.goto(server.resolvedUrls.local[0] + 'login')
     await page.fill('#username', user)
     await page.fill('#password', env.SF_QA_PASSWORD)
     await page.press('#password', 'Enter')
@@ -51,8 +51,12 @@ try {
         throw Error('QA warehouse missing')
     })
     await login('manager1')
-    await page.selectOption('select[name=warehouse]', { label: 'Kho Hà Nội' })
-    await page.selectOption('select[name=supplier]', { label: 'QA Supplier' })
+    await page.selectOption('select[name=warehouse]', {
+      label: 'Kho Hà Nội · KHO-HN-001',
+    })
+    await page.selectOption('select[name=supplier]', {
+      label: 'QA Supplier · NCC-00001',
+    })
     await click('Thêm dòng')
     await page
       .getByLabel('SKU dòng 1')
@@ -89,7 +93,7 @@ try {
       await page
         .locator('main fieldset select')
         .first()
-        .selectOption({ label: 'Kho Hà Nội' })
+        .selectOption({ label: 'Kho Hà Nội · KHO-HN-001' })
       await page.fill('input[name=sku]', 'SF-00001-S')
       await page.fill('input[name=quantity]', amount)
       await click('Thêm dòng')
@@ -105,8 +109,15 @@ try {
   await row.waitFor()
   assert.equal(await row.locator('td').nth(3).innerText(), '120')
   await page.getByLabel('Lịch sử SF-00001-S').click()
-  await page.locator('tbody tr').first().waitFor()
-  assert.equal(await page.locator('tbody tr').count(), 3)
+  await page.waitForURL(
+    (url) =>
+      url.searchParams.has('skuId') && !url.searchParams.has('warehouseId'),
+  )
+  const movements = page
+    .locator('.movement-log tbody tr')
+    .filter({ hasText: 'SF-00001-S' })
+  await movements.nth(2).waitFor()
+  assert.equal(await movements.count(), 3)
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     assert(

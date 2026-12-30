@@ -143,10 +143,10 @@
       await input(product, '')
       await input(level, 'low')
       check($('main footer').innerText.includes('11'), 'low-all')
-      await input(site, 'KHO-HCM-01')
+      await input(site, 'KHO-HCM-001')
       await pause(400)
       check(
-        $('header select').value === 'KHO-HCM-01' &&
+        $('header select').value === 'KHO-HCM-001' &&
           $('main').innerText.includes('7 SKU'),
         'scope',
       )
@@ -180,7 +180,7 @@
       await click('aside a[href="/dashboard"]')
       check(
         $('main').innerText.includes('7 SKU') &&
-          $('main select').value === 'KHO-HCM-01',
+          $('main select').value === 'KHO-HCM-001',
         'dashboard',
       )
       await click('main a[href^="/inventory"]')
@@ -189,22 +189,37 @@
         $(level).value === 'low' && $('main footer').innerText.includes('7'),
         'link',
       )
-      await input('header select', 'KHO-HN-01')
+      await input('header select', 'KHO-HN-001')
       await pause(400)
       check(
-        $(site).value === 'KHO-HN-01' && $('main').innerText.includes('4 SKU'),
+        $(site).value === 'KHO-HN-001' && $('main').innerText.includes('4 SKU'),
         'header',
       )
     }
     if (page === 'history') {
+      const { ledger } = await moduleInApp('store')
+      const inbound = ledger.movements.find(
+        (m) =>
+          m.quantity === 450 &&
+          m.direction === 'IN' &&
+          m.postedAt.startsWith('2026-12-14'),
+      ).documentCode
+      const outbound = ledger.movements.find(
+        (m) =>
+          m.quantity === 120 &&
+          m.direction === 'OUT' &&
+          m.postedAt.startsWith('2026-12-14'),
+      ).documentCode
       check(
         all('tbody tr').length === 5 &&
-          $('tbody').innerText.includes('PN-2026-0142'),
+          /^PN-20261214-\d{3,}$/.test(inbound) &&
+          /^PX-20261214-\d{3,}$/.test(outbound) &&
+          $('tbody').innerText.includes(inbound),
         'posted',
       )
       await click(button('Sau'))
-      check(!$('tbody').innerText.includes('PN-2026-0142'), 'pagination')
-      await input(search, 'PX-2026-0318')
+      check(!$('tbody').innerText.includes(inbound), 'pagination')
+      await input(search, outbound)
       check(
         all('tbody tr').length === 1 && $('tbody').innerText.includes('120'),
         'reference',
@@ -431,6 +446,14 @@
     }
     if (page === 'products') {
       check(all('tbody tr').length === 6, 'loaded')
+      check($('tbody td').innerText === 'SP-00001', 'product-code')
+      await input(search, 'sp-00002')
+      check(
+        all('tbody tr').length === 1 &&
+          $('main aside header span').innerText === 'SP-00002',
+        'search-product-code',
+      )
+      await input(search, '')
       await click(button('Sau'))
       check(all('tbody tr').length === 6, 'pagination')
       await click(button('Trước'))
@@ -458,6 +481,7 @@
       await input('[name=name]', 'QA update')
       await save()
       check($('main aside h2')?.innerText === 'QA update', 'rename')
+      check($('main aside header span').innerText === 'SP-00043', 'stable-code')
       await click(button('Thêm SKU'))
       await save()
       check($('[aria-invalid=true]'), 'sku-required')
@@ -526,19 +550,33 @@
         'form-width',
       )
       await input('[name=name]', 'QA Warehouse')
+      await input('[name=regionCode]', 'qa')
+      await input('[name=address]', 'QA 01')
       await save()
       check($('main aside h2')?.innerText === 'QA Warehouse', 'create')
+      check(
+        $('main aside').innerText.includes('QA 01') &&
+          $('main aside').innerText.includes('Chưa xác nhận'),
+        'details',
+      )
       check(
         all('header select[aria-label="Phạm vi kho hàng"] option').length === 5,
         'header',
       )
       await click('main aside button')
       await input('[name=name]', 'QA renamed')
+      await input('[name=address]', 'QA 02')
+      await click('[name=active]')
       await save()
       check($('main aside h2')?.innerText === 'QA renamed', 'rename')
+      check(
+        $('main aside').innerText.includes('QA 02') &&
+          $('main aside').innerText.includes('Đang hoạt động'),
+        'updated',
+      )
       await click(button('Trước'))
       check(all('tbody tr').length === 4, 'pagination')
-      await input(search, 'QA renamed')
+      await input(search, 'kho-qa-001')
       check(all('tbody tr').length === 1, 'search')
       await click('tbody [aria-label="Thao tác"]')
       await click(button('Xem chi tiết'))
@@ -692,8 +730,8 @@
       await click('[type=submit]')
       check(win.location.pathname === '/dashboard', 'login')
       check(!$('main table') && !$('main a[href="/stock/in"]'), 'admin-summary')
-      await input('main select', 'KHO-HCM-01')
-      check($('header select').value === 'KHO-HCM-01', 'selector')
+      await input('main select', 'KHO-HCM-001')
+      check($('header select').value === 'KHO-HCM-001', 'selector')
       await input('select[aria-label="Khoảng thời gian"]', '30d')
       check($('main').innerText.includes('730'), 'period')
       const old = $('rect').getAttribute('height')
@@ -712,7 +750,7 @@
       await pause(450)
       await click('aside a[href="/dashboard"]')
       check(
-        $('main select').value === 'KHO-HCM-01' &&
+        $('main select').value === 'KHO-HCM-001' &&
           $('main').innerText.includes('730') &&
           $('select[aria-label="Nhóm đơn vị tính"]').value === 'kg',
         'preserve',

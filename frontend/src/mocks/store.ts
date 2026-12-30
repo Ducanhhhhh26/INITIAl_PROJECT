@@ -3,9 +3,26 @@ import { buildLedger } from './ledger'
 import { Problem } from '../api/problem'
 import { useSyncExternalStore } from 'react'
 import type { Query, Row } from '../api/catalog'
-import { products, skus, warehouses, users } from './catalog'
+import { products, skus, warehouses, users, previewCode } from './catalog'
 // Immutable sample history is reconstructed from seed IDs, never written into sessionStorage.
 export const ledger = buildLedger()
+export function draftCode(
+  direction: StockDocument['direction'],
+  drafts: StockDocument[],
+) {
+  const day = new Date(Date.now() + 7 * 3600000)
+    .toISOString()
+    .slice(0, 10)
+    .replaceAll('-', '')
+  const prefix = (direction === 'IN' ? 'PN-' : 'PX-') + day + '-'
+  const used = new Set([
+    ...ledger.references.values(),
+    ...drafts.map((d) => d.documentCode),
+  ])
+  let n = 1
+  while (used.has(prefix + String(n).padStart(3, '0'))) n++
+  return prefix + String(n).padStart(3, '0')
+}
 const initial = {
   products,
   skus,
@@ -22,7 +39,33 @@ if (dev) {
     try {
       const data = JSON.parse(saved)
       data.drafts ??= []
-      if (Object.keys(initial).every((k) => Array.isArray(data[k]))) db = data
+      if (Object.keys(initial).every((k) => Array.isArray(data[k]))) {
+        // Upgrade older preview sessions without replacing their products or SKUs.
+        data.products = data.products.map(
+          (p: (typeof products)[number], i: number) => ({
+            ...p,
+            productCode: p.productCode ?? previewCode(i + 1),
+          }),
+        )
+        data.warehouses = data.warehouses.map(
+          (w: (typeof warehouses)[number], i: number) => {
+            const site = warehouses.find((item) => item.id === w.id)
+            return {
+              ...site,
+              ...w,
+              warehouseCode:
+                w.warehouseCode ??
+                site?.warehouseCode ??
+                'KHO-' + String(i + 1).padStart(3, '0'),
+            }
+          },
+        )
+        for (const draft of data.drafts) {
+          draft.documentCode ??= draftCode(draft.direction, data.drafts)
+        }
+        db = data
+        sessionStorage.setItem(key, JSON.stringify(db))
+      }
     } catch {
       /* Invalid preview data is ignored. */
     }

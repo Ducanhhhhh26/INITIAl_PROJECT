@@ -1,6 +1,6 @@
 # SF-003 · Thiết kế PostgreSQL
 
-**Đề xuất 1.0** theo [SRS mục 10, 14 và 15](../business/SRS.md#10-business-rules). Xem [SDD](SDD.md) cho quyền sở hữu module và [API](api.md) cho DTO. V1–V4 đã triển khai. V5 đã áp dụng trên dev sau khi kiểm chứng trên PostgreSQL 17 độc lập.
+**Đề xuất 1.0** theo [SRS mục 10, 14 và 15](../business/SRS.md#10-business-rules). Xem [SDD](SDD.md) cho quyền sở hữu module và [API](api.md) cho DTO. V1–V7 đã áp dụng trên dev sau khi kiểm chứng trên PostgreSQL 17 độc lập.
 
 Giữ 12 bảng dự kiến. Thêm skus để mô hình hóa nhiều mã hàng trên một Product theo DR-002 và auth_sessions để kết thúc đúng phiên theo FR-001. Không cần bảng dashboard, trạng thái, vai trò, idempotency hay bảng nhận hàng riêng. Một PO đã nhận liên kết qua khóa duy nhất trên phiếu nhập.
 
@@ -79,6 +79,7 @@ product · FR-003
 | Cột | Kiểu | Khóa và ràng buộc | Default |
 | --- | --- | --- | --- |
 | id | uuid | PK | — |
+| product_code | text | UNIQUE, NOT NULL, bất biến, dạng SP-00001 | next_product_code() |
 | name | text | Tên sản phẩm | — |
 | version | bigint | Phiên bản | 0 |
 
@@ -101,6 +102,10 @@ warehouse · FR-004
 
 | Cột | Kiểu | Khóa và ràng buộc | Default |
 | --- | --- | --- | --- |
+| warehouse_code | text | UNIQUE NOT NULL, bất biến | Trigger cấp KHO-HN-001 |
+| region_code | text | Nullable, bất biến sau tạo | NULL |
+| address | text | Nullable, không để chuỗi trắng | NULL |
+| active | boolean | Nullable, chưa xác nhận | NULL |
 | id | uuid | PK | — |
 | name | text | Tên kho | — |
 | version | bigint | Phiên bản | 0 |
@@ -122,6 +127,7 @@ supplier · FR-009
 
 | Cột | Kiểu | Khóa và ràng buộc | Default |
 | --- | --- | --- | --- |
+| supplier_code | text | UNIQUE NOT NULL, bất biến | Trigger cấp NCC-00001 |
 | id | uuid | PK | — |
 | name | text | Tên nhà cung cấp | — |
 | version | bigint | Phiên bản | 0 |
@@ -132,6 +138,7 @@ purchasing · FR-010, FR-011 · BR-015 đề xuất
 
 | Cột | Kiểu | Khóa và ràng buộc | Default |
 | --- | --- | --- | --- |
+| order_code | text | UNIQUE NOT NULL, bất biến | Trigger cấp PO-20261230-001 |
 | id | uuid | PK | — |
 | supplier_id | uuid | FK suppliers | — |
 | warehouse_id | uuid | FK warehouses | — |
@@ -157,6 +164,7 @@ stock · FR-006, FR-007, FR-011
 
 | Cột | Kiểu | Khóa và ràng buộc | Default |
 | --- | --- | --- | --- |
+| document_code | text | UNIQUE NOT NULL, bất biến | Trigger cấp PN-20261230-001/PX-20261230-001 |
 | id | uuid | PK | — |
 | warehouse_id | uuid | FK warehouses | — |
 | direction | text | CHECK IN hoặc OUT | — |
@@ -260,6 +268,10 @@ Giữ V1__initialize_schema_history.sql và flyway_schema_history. Dự kiến c
 | V4 đã áp dụng | inventory_balances, stock_documents, stock_document_items, stock_movements cho nhập xuất trực tiếp |
 | V5 đã áp dụng trên dev | suppliers, purchase_orders, purchase_order_items, bổ sung hai cột FK nguồn PO nullable và UQ, CHECK liên quan trên phiếu và dòng. Dữ liệu trực tiếp cũ giữ NULL |
 
+V7 dùng bảng business_code_counters (prefix text PK, last_number bigint dương). Trigger INSERT tăng bộ đếm bằng UPSERT trong giao dịch theo khu vực kho, toàn bộ NCC hoặc theo loại chứng từ và ngày tạo tại Asia/Ho_Chi_Minh. Số thứ tự có tối thiểu ba chữ số, riêng NCC là năm. Runtime không có quyền sửa bộ đếm. Trigger UPDATE bảo vệ mã và khu vực. Kho khớp tên ba kho mẫu nhận HN, DN hoặc HCM. Kho khác dùng KHO-NNN. Địa chỉ và trạng thái cũ để NULL.
+
+V6 cấp mã cho cả sản phẩm cũ và mới bằng sequence `product_code_seq`. Phần số có ít nhất năm chữ số, có thể có khoảng trống sau rollback. Giữ UUID cho khóa chính và tham chiếu SKU. Mã đã cấp không đổi khi sửa tên.
+
 Dùng `V<n>__<description>.sql` trong thư mục db/migration của backend, không sửa migration đã áp dụng. Flyway chạy bằng supplyflow_migrator, Hibernate ddl-auto validate. Mỗi migration cấp quyền theo đối tượng cho supplyflow_runtime. Chỉ SELECT và INSERT cho movement và audit, thêm UPDATE cho bản ghi có thể sửa. Chỉ cấp DELETE nơi cần thay thế dòng DRAFT hoặc gỡ user_warehouses. Không cấp DDL cho runtime. Tài khoản quản trị chỉ phục vụ khởi tạo và bảo trì.
 
 Trước phát hành, kiểm thử từ database trống và từ phiên bản trước có dữ liệu bằng PostgreSQL Testcontainers, kiểm tra checksum, FK, UQ, rollback và quyền từ chối. Với thay đổi phá vỡ tương thích, tách thêm cột, điền dữ liệu, xác minh rồi mới siết ràng buộc. Sao lưu và thử phục hồi trước thay đổi rủi ro. Nếu migration đã thành công nhưng phát hiện sai, dùng migration sửa tiến, không chỉnh lịch sử.
@@ -275,3 +287,7 @@ V3 đã thêm skus.barcode nullable và ràng buộc duy nhất cho giá trị c
 Runtime chỉ SELECT và INSERT movement, có thể thay dòng DRAFT bằng DELETE và INSERT, chỉ UPDATE các cột chỉ định trên header và balance. Kiểm tra trạng thái và cấm thay đổi POSTED thuộc service. Migrator sở hữu bảng. Chưa có cột nguồn PO. SKU được khóa FOR SHARE trong lúc ghi. Thay đổi mã hoặc đơn vị cần khóa SKU FOR UPDATE và kiểm tra balance đã có giao dịch kể cả khi tồn về 0.
 
 V5 giữ khóa duy nhất trên purchase_order_id của phiếu và purchase_order_item_id của dòng. Hai khóa ngoại cho phép NULL để bảo toàn chứng từ trực tiếp. Mỗi SKU chỉ xuất hiện một lần trên một PO. Runtime không có quyền xóa PO hay nhà cung cấp. Chỉ thay dòng trong DRAFT qua service.
+
+### Phase 5.1 · Dashboard
+
+Không cần migration. Chỉ đếm header POSTED cho KPI phiếu. Biểu đồ và xếp hạng dùng liên kết header → dòng → movement duy nhất. Không UNION số nhận PO vào số nhập. Tồn lấy từ inventory_balances theo đơn vị SKU. Các truy vấn nhóm trong PostgreSQL, không truy vấn riêng từng kho. Dùng chỉ mục hiện có trên kho, thời gian ghi sổ và khóa ngoại dòng. Chưa đo tải lớn.

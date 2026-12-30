@@ -1,16 +1,28 @@
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/UI'
 import type { Preview } from '../../mocks/dashboard'
-export function StockAlerts({ data }: { data: Preview }) {
+export function StockAlerts({
+  data,
+}: {
+  data: {
+    low: number
+    alerts: (Omit<Preview['alerts'][number], 'min'> & { min: number | null })[]
+    total?: number
+  }
+}) {
   return (
     <section className="bg-card-bg border border-border rounded-lg overflow-hidden shadow-sm">
       <header className="px-gutter-lg py-gutter-md border-b border-border flex flex-wrap items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-sm">
           <h2 className="text-title-md text-text-primary">
-            Cảnh báo SKU sắp hết hàng
+            {data.total === undefined
+              ? 'Cảnh báo SKU sắp hết hàng'
+              : 'Cảnh báo tồn kho'}
           </h2>
           <span className="px-2 py-0.5 rounded-full bg-warning-tint text-on-warning-tint text-label-md tabular-nums">
-            {data.low} SKU
+            {data.total === undefined
+              ? data.low + ' SKU'
+              : data.low + ' SKU dưới ngưỡng'}
           </span>
         </div>
         <Link
@@ -23,6 +35,7 @@ export function StockAlerts({ data }: { data: Preview }) {
           </span>
         </Link>
       </header>
+      {!data.alerts.length && <p className="p-4">Không có cảnh báo tồn kho.</p>}
       <div className="overflow-x-auto">
         <table className="min-w-[960px] w-full text-left border-collapse">
           <thead className="bg-page-bg border-b border-border">
@@ -96,7 +109,7 @@ export function StockAlerts({ data }: { data: Preview }) {
                   {row.qty}
                 </td>
                 <td className="px-gutter-md py-3 text-body-md text-text-secondary text-right tabular-nums">
-                  {row.min}
+                  {row.min ?? 'Chưa cấu hình'}
                 </td>
                 <td className="px-gutter-md py-3 text-body-sm text-text-secondary">
                   {row.unit}
@@ -120,7 +133,11 @@ export function StockAlerts({ data }: { data: Preview }) {
     </section>
   )
 }
-export function RecentMovements({ data }: { data: Preview }) {
+export function RecentMovements({
+  data,
+}: {
+  data: Pick<Preview, 'movements'>
+}) {
   return (
     <Card>
       <header className="flex items-center justify-between gap-2">
@@ -133,6 +150,7 @@ export function RecentMovements({ data }: { data: Preview }) {
         </Link>
       </header>
       <ul className="divide-y divide-border flex-1">
+        {!data.movements.length && <li>Chưa có giao dịch trong kỳ.</li>}
         {data.movements.map((m) => (
           <li
             key={m.key}

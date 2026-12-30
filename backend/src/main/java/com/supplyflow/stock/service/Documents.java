@@ -33,8 +33,8 @@ public class Documents {
         this.audit=audit;
     }
 
-    private record Header(UUID id, UUID warehouse, Direction direction, Status status, long version, Instant posted, UUID po) {
-        Doc with(List<Item> items) { return new Doc(id,warehouse,direction,status,version,posted,po,items); }
+    private record Header(UUID id, UUID warehouse, Direction direction, Status status, long version, Instant posted, UUID po, String code, String orderCode) {
+        Doc with(List<Item> items) { return new Doc(id,warehouse,direction,status,version,posted,po,items,code,orderCode); }
 
         void check(long expected,boolean posting) {
             if (status != Status.DRAFT) throw new StockConflict(posting ? "ALREADY_POSTED" : "INVALID_STATE");
@@ -42,12 +42,13 @@ public class Documents {
         }
     }
 
-    private static final String COLUMNS = "id,warehouse_id,direction,status,version,posted_at,purchase_order_id";
+    private static final String COLUMNS = "id,warehouse_id,direction,status,version,posted_at,purchase_order_id,document_code,"+
+        "(SELECT p.order_code FROM purchase_orders p WHERE p.id=stock_documents.purchase_order_id)";
 
     private Header header(ResultSet row,int index) throws SQLException {
         Timestamp posted = row.getTimestamp(6);
         return new Header(row.getObject(1,UUID.class),row.getObject(2,UUID.class),Direction.valueOf(row.getString(3)),
-            Status.valueOf(row.getString(4)),row.getLong(5),posted == null ? null : posted.toInstant(),row.getObject(7,UUID.class));
+            Status.valueOf(row.getString(4)),row.getLong(5),posted == null ? null : posted.toInstant(),row.getObject(7,UUID.class),row.getString(8),row.getString(9));
     }
 
     private Header read(Actor actor,UUID id,boolean lock) {
@@ -115,7 +116,7 @@ public class Documents {
     public record ApprovedLine(UUID id,UUID skuId,long quantity) {}
 
     @Transactional(propagation=Propagation.MANDATORY)
-    public UUID receive(Actor actor,UUID po,UUID warehouse,List<ApprovedLine> lines) {
+    public Doc receive(Actor actor,UUID po,UUID warehouse,List<ApprovedLine> lines) {
         ScopedQuery.require(actor,warehouse);
         UUID id=UUID.randomUUID();
         db.update("INSERT INTO stock_documents(id,warehouse_id,direction,created_by,purchase_order_id) VALUES(?,?,'IN',?,?)",
@@ -126,7 +127,7 @@ public class Documents {
                 VALUES(?,?,?,?,?)
                 """,UUID.randomUUID(),id,line.skuId(),line.quantity(),line.id());
         }
-        return post(actor,id,0).id();
+        return post(actor,id,0);
     }
 
     public Doc post(Actor actor,UUID id,long version) {
@@ -161,9 +162,12 @@ public class Documents {
         query.filter("m.direction=:direction","direction",direction == null ? null : direction.name());
         query.filter("posted_at>=:start","start",from == null ? null : Timestamp.from(from));
         query.filter("posted_at<:end","end",to == null ? null : Timestamp.from(to));
-        return query.page(db,"m.id,warehouse_id,sku_id,d.id,i.id,m.direction,m.quantity,posted_at,posted_by",
+        return query.page(db,"m.id,warehouse_id,sku_id,d.id,i.id,m.direction,m.quantity,posted_at,posted_by,d.document_code,"+
+            "(SELECT username FROM users WHERE id=d.posted_by),"+
+            "(SELECT order_code FROM purchase_orders WHERE id=d.purchase_order_id)",
             "posted_at DESC,m.id",page,size,(r,i)->new Movement(r.getObject(1,UUID.class),r.getObject(2,UUID.class),
                 r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getObject(5,UUID.class),
-                Direction.valueOf(r.getString(6)),r.getLong(7),r.getTimestamp(8).toInstant(),r.getObject(9,UUID.class)));
+                Direction.valueOf(r.getString(6)),r.getLong(7),r.getTimestamp(8).toInstant(),r.getObject(9,UUID.class),
+                r.getString(10),r.getString(11),r.getString(12)));
     }
 }

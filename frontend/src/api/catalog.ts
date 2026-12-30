@@ -3,7 +3,8 @@ import type { Session } from './services'
 export type Row = { id: string; version: number }
 export type Name = { name: string }
 export type Rename = Name & { version: number }
-export type Product = Row & Name
+export type Product = Row & Name & { readonly productCode: string }
+type ProductQuery = Query & { productCode?: string }
 export type NewSku = {
   productId: string
   code: string
@@ -29,7 +30,7 @@ export interface Resource<T, C, U, Q = Query> {
   create: (body: C) => Promise<T>
   update: (id: string, body: U) => Promise<T>
 }
-export type ProductService = Resource<Product, Name, Rename>
+export type ProductService = Resource<Product, Name, Rename, ProductQuery>
 export type SkuService = Resource<Sku, NewSku, EditSku, SkuQuery>
 export function restResource<T, C, U, Q = Query>(
   session: Session,
@@ -47,7 +48,10 @@ export function restResource<T, C, U, Q = Query>(
 }
 export function restCatalog(session: Session) {
   return {
-    products: restResource<Product, Name, Rename>(session, '/products'),
+    products: restResource<Product, Name, Rename, ProductQuery>(
+      session,
+      '/products',
+    ),
     skus: restResource<Sku, NewSku, EditSku, SkuQuery>(session, '/skus'),
   }
 }
@@ -60,13 +64,26 @@ export async function collect<T>(list: (params: Query) => Promise<Page<T>>) {
     if (!result.items.length || rows.length >= result.totalElements) return rows
   }
 }
-export type Warehouse = Row & Name & { active?: boolean }
-export type WarehouseService = Resource<Warehouse, Name, Rename> & {
+type SiteDetails = { address?: string | null; active?: boolean | null }
+type NewWarehouse = Name & SiteDetails & { regionCode?: string }
+type EditWarehouse = Rename & SiteDetails
+export type Warehouse = Row &
+  Name &
+  SiteDetails & { warehouseCode: string; regionCode?: string | null }
+export const siteLabel = (w: Warehouse) => w.name + ' · ' + w.warehouseCode
+export type WarehouseService = Resource<
+  Warehouse,
+  NewWarehouse,
+  EditWarehouse
+> & {
   get: (id: string) => Promise<Warehouse>
 }
 export function restWarehouses(session: Session): WarehouseService {
   return {
-    ...restResource<Warehouse, Name, Rename>(session, '/warehouses'),
+    ...restResource<Warehouse, NewWarehouse, EditWarehouse>(
+      session,
+      '/warehouses',
+    ),
     get: async (id) =>
       (
         await apiClient.get<Warehouse>('/warehouses/' + id, {

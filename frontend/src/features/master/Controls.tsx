@@ -47,7 +47,13 @@ export function useList<T>(load: () => Promise<T>) {
   return { data, state, reload }
 }
 export function usePage<T>(rows: T[], size: number) {
-  const [index, setIndex] = useState(0)
+  const [target, setIndex] = useState<number | { match: (row: T) => boolean }>(
+    0,
+  )
+  const index =
+    typeof target === 'number'
+      ? target
+      : Math.floor(rows.findIndex(target.match) / size)
   const count = Math.ceil(rows.length / size)
   const page = Math.max(0, Math.min(index, count - 1))
   const start = page * size
@@ -90,6 +96,7 @@ export function usePage<T>(rows: T[], size: number) {
   return {
     items: rows.slice(start, start + size),
     reset: () => go(0),
+    show: (match: (row: T) => boolean) => setIndex({ match }),
     last: (total: number) => go(Math.floor(total / size)),
     pager,
   }

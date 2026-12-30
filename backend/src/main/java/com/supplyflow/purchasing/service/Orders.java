@@ -23,11 +23,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional
 public class Orders {
     public enum Status { DRAFT, PENDING_APPROVAL, APPROVED, RECEIVED }
-    public record Received(UUID purchaseOrderId,Status status,long version,UUID stockDocumentId) {}
+    public record Received(UUID purchaseOrderId,Status status,long version,UUID stockDocumentId,String orderCode,String documentCode) {}
     public sealed interface View permits Order,StaffOrder {}
-    public record Order(UUID id,UUID warehouseId,UUID supplierId,Status status,long version,List<ApprovedLine> items) implements View {}
-    public record StaffOrder(UUID id,UUID warehouseId,Status status,long version,List<ApprovedLine> items) implements View {}
-    private record Header(UUID id,UUID warehouse,UUID supplier,Status status,long version,UUID creator) {
+    public record Order(UUID id,UUID warehouseId,UUID supplierId,Status status,long version,List<ApprovedLine> items,String orderCode) implements View {}
+    public record StaffOrder(UUID id,UUID warehouseId,Status status,long version,List<ApprovedLine> items,String orderCode) implements View {}
+    private record Header(UUID id,UUID warehouse,UUID supplier,Status status,long version,UUID creator,String code) {
         void check(Status expected,long requested) {
             if (status!=expected) throw new StockConflict("INVALID_STATE");
             if (version!=requested) throw new StockConflict("VERSION_CONFLICT");
@@ -51,11 +51,11 @@ public class Orders {
         if (actor.role()!=Role.MANAGER) throw new AccessDeniedException("Manager required");
     }
 
-    private static final String COLUMNS="id,warehouse_id,supplier_id,status,version,created_by";
+    private static final String COLUMNS="id,warehouse_id,supplier_id,status,version,created_by,order_code";
 
     private Header header(java.sql.ResultSet r,int index) throws java.sql.SQLException {
         return new Header(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),
-            Status.valueOf(r.getString(4)),r.getLong(5),r.getObject(6,UUID.class));
+            Status.valueOf(r.getString(4)),r.getLong(5),r.getObject(6,UUID.class),r.getString(7));
     }
 
     private Header read(Actor actor,UUID id,boolean lock) {
@@ -74,9 +74,9 @@ public class Orders {
     private View view(Actor actor,Header h) {
         if (actor.role()==Role.STAFF) {
             if (h.status()!=Status.APPROVED) throw new AccessDeniedException("Approved orders only");
-            return new StaffOrder(h.id(),h.warehouse(),h.status(),h.version(),items(h.id()));
+            return new StaffOrder(h.id(),h.warehouse(),h.status(),h.version(),items(h.id()),h.code());
         }
-        return new Order(h.id(),h.warehouse(),h.supplier(),h.status(),h.version(),items(h.id()));
+        return new Order(h.id(),h.warehouse(),h.supplier(),h.status(),h.version(),items(h.id()),h.code());
     }
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
@@ -139,9 +139,9 @@ public class Orders {
         for (var line:lines) {
             if (!Objects.equals(input.lines().get(line.id()),line.quantity())) throw Input.invalid();
         }
-        UUID doc=stock.receive(actor,id,h.warehouse(),lines);
+        var doc=stock.receive(actor,id,h.warehouse(),lines);
         db.update("UPDATE purchase_orders SET status='RECEIVED',version=version+1,updated_at=now() WHERE id=?",id);
         audit.record(actor.userId(),id,Changes.Action.PO_RECEIVED,h.warehouse());
-        return new Received(id,Status.RECEIVED,h.version()+1,doc);
+        return new Received(id,Status.RECEIVED,h.version()+1,doc.id(),h.code(),doc.documentCode());
     }
 }

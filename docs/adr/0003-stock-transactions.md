@@ -10,6 +10,8 @@ Hai phiếu khác nhau có thể tranh cùng tồn. Hai yêu cầu cũng có th�
 
 Một transaction PostgreSQL trong Modular Monolith. Purchasing sở hữu lần nhận và gọi Stock, Stock gọi Inventory. Chỉ Stock tạo movement. Khóa ghi header trước, sau đó khóa từng balance theo thứ tự xác định, kể cả khi phải tạo cặp mới. Dùng version để phát hiện nội dung DRAFT cũ. Áp dụng quy trình ở [Database Design](../design/database.md#4-giao-dịch-và-khóa) và giữ UQ trên nguồn movement, phiếu nhận và dòng PO. Không cho client tự gắn PO vào phiếu nhập trực tiếp.
 
+V7 cấp mã PN, PX hoặc PO khi tạo chứng từ. Bộ đếm theo loại và ngày tạo dùng cùng transaction với chứng từ, kể cả phiếu nhập sinh khi nhận PO. Nếu transaction thất bại, PostgreSQL hoàn tác cả lần tăng bộ đếm. UUID vẫn là khóa dùng để liên kết và khóa bản ghi.
+
 Dùng ID tài nguyên và trạng thái làm căn cứ chống ghi sổ hoặc nhận trùng. Đề xuất 409 cho lần lặp, cho phép đọc lại kết quả sau xác thực. Chọn ghi audit thành công trong transaction nguồn và rollback nếu ghi audit bắt buộc thất bại, chờ phê duyệt OQ-006. Lỗi vận hành ghi riêng sau rollback.
 
 ## Phương án đã cân nhắc

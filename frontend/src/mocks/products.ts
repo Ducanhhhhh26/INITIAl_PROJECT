@@ -1,4 +1,5 @@
 import type { ProductService, SkuService } from '../api/catalog'
+import { previewCode } from './catalog'
 import {
   authorize,
   commit,
@@ -10,17 +11,27 @@ import {
   required,
   snapshot,
 } from './store'
+let nextCode = 1
 export const products: ProductService = {
   async list(params) {
     await authorize()
-    return paginate(snapshot().products, params)
+    const code = params.productCode?.trim().toUpperCase()
+    const rows = snapshot().products
+    return paginate(
+      code ? rows.filter((p) => p.productCode === code) : rows,
+      params,
+    )
   },
   async create(body) {
     await authorize(true)
+    const name = required(body.name, 'name')
+    const used = new Set(snapshot().products.map((p) => p.productCode))
+    while (used.has(previewCode(nextCode))) nextCode++
     const row = {
       id: crypto.randomUUID(),
+      productCode: previewCode(nextCode++),
       version: 0,
-      name: required(body.name, 'name'),
+      name,
     }
     commit({ products: [...snapshot().products, row] })
     return { ...row }
@@ -31,6 +42,7 @@ export const products: ProductService = {
     const old = forUpdate(rows, id, body.version)
     const row = {
       id,
+      productCode: old.productCode,
       name: required(body.name, 'name'),
       version: old.version + 1,
     }

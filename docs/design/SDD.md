@@ -52,6 +52,7 @@ flowchart TD
     HTTP --> dashboard
     dashboard --> stock
     dashboard --> inventory
+    dashboard --> purchasing
     HTTP --> user
     HTTP --> audit
     writers[Service ghi dữ liệu] --> audit
@@ -70,7 +71,7 @@ Theo [ADR 0001](../adr/0001-modular-monolith.md), một ứng dụng và một d
 | supplier | Quản lý và xác minh nhà cung cấp | Không sở hữu PO |
 | purchasing | Lập, trình, duyệt PO, điều phối nhận đủ | Truyền dòng đã duyệt sang stock, nhận ID phiếu |
 | audit | Ghi sự kiện nội bộ, cung cấp truy vấn P1 | Không có API ghi trực tiếp |
-| dashboard | Tổng hợp P1 từ truy vấn thống kê có phạm vi của stock, inventory | Không cấp quyền đọc chi tiết |
+| dashboard | Tổng hợp API-034 từ truy vấn thống kê có phạm vi của stock, inventory và purchasing | Không cấp quyền đọc chi tiết |
 | common, config | Kiểu dữ liệu dùng chung, lỗi HTTP, cấu hình hạ tầng và security | Không chứa quy tắc kho |
 
 Package gốc `com.supplyflow.<feature>`. Dùng `controller`, `service`, `repository`, `entity`, `dto`, `mapper`, `exception` khi có thành phần tương ứng. Constructor injection, controller nhận DTO và chuyển lệnh vào service. Service sở hữu transaction và mapping sang DTO trước khi ra khỏi ranh giới. Repository và entity chỉ dùng nội bộ. FK xuyên module được biểu diễn bằng ID trong Java. Không dùng quan hệ JPA để đi xuyên module. Kiểm tra hướng import và vòng phụ thuộc khi review theo TN-005.
@@ -212,7 +213,7 @@ Các số trong bảng dùng tiền tố FR-, API- và TC- tương ứng. Mỗi 
 | 010 | purchasing | purchase_orders, purchase_order_items, suppliers | 027–032 | 010 |
 | 011 | purchasing, stock, inventory | purchase_orders, purchase_order_items và các bảng của FR-006 | 028–029, 033 | 011 |
 | 012 | audit | audit_logs | Nội bộ khi ghi tài khoản, danh mục, ghi sổ và chuyển trạng thái PO | 012 |
-| 013* | dashboard | inventory_balances, stock_documents | 034 | 013 |
+| 013* | dashboard | inventory_balances, stock_documents, stock_document_items, stock_movements, purchase_orders, warehouses, skus, products | 034 | 013 |
 | 014* | audit | audit_logs | 035–036 | 014 |
 
 | NFR và ca xác minh | Điểm kiểm tra thiết kế |
@@ -244,3 +245,5 @@ Theo [SRS mục 18](../business/SRS.md#18-assumptions-and-open-questions), JWT �
 UI chọn adapter theo chế độ từ đầu phiên. Các trang tồn và lịch sử tải dữ liệu theo trang trong phạm vi được cấp. StockInput dùng danh mục REST, kiểm tra barcode qua API-011 và đọc lại dữ liệu trước khi hợp nhất tệp. Lưu nháp qua API-018/021. Mở nháp và đối chiếu nguồn qua API-020. Chỉ sau xác nhận mới gửi version đến API-022. Sau thành công, tải lại tồn và nháp. Khi mở lịch sử, đọc API-023 mới.
 
 Stock khóa header trước khi thay dòng hay ghi sổ. Catalog kiểm tra SKU dưới khóa chia sẻ. Inventory cập nhật từng cặp theo thứ tự SKU, trong transaction của Stock. Stock ghi movement từng dòng rồi cập nhật header và gọi Changes với kho, actor và ID phiếu. Lỗi bất kỳ hủy toàn bộ giao dịch. Không gọi dịch vụ mạng trong transaction. Xem [V4](database.md) và [kết quả thử cạnh tranh](../reports/week3-inventory-report.md).
+
+DashboardService đọc một snapshot REPEATABLE READ qua InventoryMetrics, StockMetrics và OrderMetrics. AnalyticsScope lấy actor từ phiên. Mọi truy vấn xác định kho trước khi tổng hợp. ADMIN chỉ có kết quả tổng hợp. Màn hình REST tải lại khi mở trang hoặc đổi bộ lọc. Preview giữ adapter cũ.

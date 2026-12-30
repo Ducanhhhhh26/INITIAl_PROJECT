@@ -75,7 +75,7 @@ class PostgresIntegrationTest {
     void migratesDatabaseAndExposesHealthOnly() throws Exception {
         try (var connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), MIGRATION_USER, MIGRATION_PASSWORD);
              var statement = connection.createStatement();
-             var rows = statement.executeQuery("SELECT count(*)=5 AND bool_and(success) AS success FROM flyway_schema_history WHERE version IN ('1','2','3','4','5')")) {
+             var rows = statement.executeQuery("SELECT count(*)=7 AND bool_and(success) AS success FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6','7')")) {
             assertThat(rows.next()).isTrue();
             assertThat(rows.getBoolean("success")).isTrue();
         }
@@ -140,7 +140,13 @@ class PostgresIntegrationTest {
         var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/products")
             .header("Authorization",auth).contentType("application/json").content("{\"name\":\"Box\"}"))
             .andExpect(status().isCreated()).andReturn().getResponse();
-        String id=new tools.jackson.databind.ObjectMapper().readTree(result.getContentAsString()).get("id").asString();
+        var product=json.readTree(result.getContentAsString());
+        String id=product.get("id").asString();
+        String code=product.get("productCode").asString();
+        assertThat(code).matches("SP-[0-9]{5,}");
+        var found=call("GET","products?productCode="+code.toLowerCase(Locale.ROOT),auth,null,200);
+        assertThat(found.get("totalElements").asInt()).isOne();
+        assertThat(found.get("items").get(0).get("id").asString()).isEqualTo(id);
         String sku="{\"productId\":\""+id+"\",\"code\":\"BOX\",\"unit\":\"pcs\",\"barcode\":\"00017\"}";
         for(int expected:new int[]{201,409}) {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/skus")
@@ -155,6 +161,8 @@ class PostgresIntegrationTest {
         }
         assertThat(jdbc.queryForObject("SELECT name FROM products WHERE id=?",String.class,java.util.UUID.fromString(id)))
             .isEqualTo("Box XL");
+        assertThat(jdbc.queryForObject("SELECT product_code FROM products WHERE id=?",String.class,UUID.fromString(id)))
+            .isEqualTo(code);
     }
 
     @Autowired com.supplyflow.auth.service.Tokens tokens;
@@ -186,10 +194,24 @@ class PostgresIntegrationTest {
         call("POST","products",admin,Map.of("name"," "),422);
         call("POST","products",admin,Map.of("name",5),400);
         call("GET","warehouses/"+UUID.randomUUID(),admin,null,404);
-        var first=call("POST","warehouses",admin,Map.of("name","A"),201).get("id").asString();
-        var second=call("POST","warehouses",admin,Map.of("name","B"),201).get("id").asString();
-        var rename=Map.of("name","C","version",0);
-        call("PUT","warehouses/"+first,admin,rename,200);
+        var createdSite=call("POST","warehouses",admin,Map.of("name","A","regionCode"," hn ","address","QA"),201);
+        var first=createdSite.get("id").asString();
+        assertThat(createdSite.get("warehouseCode").asString()).matches("KHO-HN-[0-9]{3,}");
+        assertThat(createdSite.get("address").asString()).isEqualTo("QA");
+        assertThat(createdSite.get("active").isNull()).isTrue();
+        var unconfirmed=call("POST","warehouses",admin,Map.of("name","B"),201);
+        var second=unconfirmed.get("id").asString();
+        assertThat(unconfirmed.get("warehouseCode").asString()).matches("KHO-[0-9]{3,}");
+        assertThat(unconfirmed.get("regionCode").isNull()).isTrue();
+        assertThat(unconfirmed.get("address").isNull()).isTrue();
+        assertThat(unconfirmed.get("active").isNull()).isTrue();
+        var rename=Map.of("name","C","version",0,"address","New QA","active",true);
+        var updatedSite=call("PUT","warehouses/"+first,admin,rename,200);
+        assertThat(updatedSite.get("warehouseCode")).isEqualTo(createdSite.get("warehouseCode"));
+        assertThat(updatedSite.get("address").asString()).isEqualTo("New QA");
+        assertThat(updatedSite.get("active").asBoolean()).isTrue();
+        call("PUT","warehouses/"+first,admin,Map.of("name","C","version",1,"regionCode","DN"),400);
+        call("PUT","warehouses/"+first,admin,Map.of("name","C","version",1,"active",false),422);
         call("PUT","warehouses/"+first,admin,rename,409);
         var product=call("POST","products",admin,Map.of("name","Labels"),201).get("id").asString();
         var sku=call("POST","skus",admin,Map.of("code","qa-1","productId",product,"unit","box","barcode","00088"),201);
@@ -210,7 +232,11 @@ class PostgresIntegrationTest {
         call("POST","products",staff,Map.of("name","denied"),403);
         assertThat(call("GET","warehouses",staff,null,200).get("totalElements").asInt()).isZero();
         call("PUT","users/"+user,admin,Map.of("role","STAFF","locked",false,"version",0,"warehouseIds",List.of(first)),200);
-        call("GET","warehouses/"+first,staff,null,200);
+        call("PUT","warehouses/"+first,staff,Map.of("name","C","version",1,"address","Denied"),403);
+        var visibleSite=call("GET","warehouses/"+first,staff,null,200);
+        assertThat(visibleSite.get("warehouseCode")).isEqualTo(createdSite.get("warehouseCode"));
+        assertThat(visibleSite.get("address").asString()).isEqualTo("New QA");
+        assertThat(visibleSite.get("active").asBoolean()).isTrue();
         call("GET","warehouses/"+second,staff,null,403);
         assertThat(call("GET","warehouses",staff,null,200).get("totalElements").asInt()).isOne();
         call("PUT","users/"+user,admin,Map.of("role","MANAGER","locked",false,"version",1,"warehouseIds",List.of(first,second)),200);
@@ -532,5 +558,87 @@ class PostgresIntegrationTest {
             assertThat(actions).isEqualTo(Map.of("PO_SUBMITTED",1,"PO_APPROVED",1,"PO_RECEIVED",1,"STOCK_POSTED",1));
         }
         call("DELETE","suppliers/"+supplier,admin.token,null,405);
+    }
+    @Test void dashboardCountsOnlyAssignedLowStockAndPostedHeaders() throws Exception {
+        var a=fixture();
+        var b=fixture();
+        var third=fixture();
+        for (var site : List.of(a,b)) {
+            var items=new java.util.ArrayList<>(List.of(line(a.sku,10),line(b.sku,20)));
+            if (site==b) items.add(line(third.sku,30));
+            var doc=call("POST","stock-documents",site.token,Map.of("warehouseId",site.warehouse,
+                "direction","IN","items",items),201);
+            post(site,"stock-documents/"+doc.get("id").asString(),201);
+        }
+        draft(a,"IN",7);
+        try (var c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),MIGRATION_USER,MIGRATION_PASSWORD);
+             var q=c.prepareStatement("UPDATE inventory_balances SET minimum_stock=31 WHERE warehouse_id=?")) {
+            for (var site : List.of(a,b)) {
+                q.setObject(1,site.warehouse);
+                assertThat(q.executeUpdate()).isEqualTo(site==a ? 2 : 3);
+            }
+        }
+        jdbc.update("UPDATE users SET role='MANAGER' WHERE id=?",a.user);
+        var data=call("GET","dashboards?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z",a.token,null,200);
+        assertThat(data.get("counts").get("lowStockSkuCount").asInt()).isEqualTo(2);
+        assertThat(data.get("alerts").size()).isEqualTo(2);
+        assertThat(data.get("warehouses").get(0).get("postedDocumentCount").asInt()).isOne();
+        post(a,draft(a,"OUT",10),201);
+        var after=call("GET","dashboards",a.token,null,200);
+        assertThat(after.get("counts").get("outOfStockSkuCount").asInt()).isOne();
+        assertThat(after.get("alerts").get(0).get("qty").asInt()).isZero();
+    }
+
+    @Test void dashboardScopesDatesUnitsAndDetails() throws Exception {
+        var f=fixture();
+        var outside=fixture();
+        var admin=fixture();
+        call("GET","dashboards",null,null,401);
+        call("GET","dashboards",f.token,null,403);
+        post(outside,draft(outside,"IN",91),201);
+        jdbc.update("UPDATE users SET role='MANAGER' WHERE id=?",f.user);
+        jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?",admin.user);
+        call("GET","dashboards?warehouseId="+outside.warehouse,f.token,null,403);
+        call("GET","dashboards?from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z",f.token,null,400);
+        draft(f,"IN",7);
+        var empty=call("GET","dashboards",f.token,null,200);
+        assertThat(empty.get("trend").size()).isZero();
+        assertThat(empty.get("warehouseCount").asInt()).isOne();
+        assertThat(empty.get("warehouses").get(0).get("postedDocumentCount").asInt()).isZero();
+        jdbc.update("UPDATE skus SET unit='kg' WHERE id=?",admin.sku);
+        var created=call("POST","stock-documents",f.token,Map.of("warehouseId",f.warehouse,"direction","IN",
+            "items",List.of(line(f.sku,100),line(admin.sku,2))),201);
+        String path="stock-documents/"+created.get("id").asString();
+        post(f,path,201);
+        String start=call("GET",path,f.token,null,200).get("postedAt").asString();
+        post(f,draft(f,"IN",50),201);
+        post(f,draft(f,"OUT",30),201);
+        try(var c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),MIGRATION_USER,MIGRATION_PASSWORD);
+            var q=c.prepareStatement("UPDATE inventory_balances SET minimum_stock=121 WHERE warehouse_id=? AND sku_id=?")){
+            q.setObject(1,f.warehouse);
+            q.setObject(2,f.sku);
+            q.executeUpdate();
+        }
+        var data=call("GET","dashboards?from="+start,f.token,null,200);
+        assertThat(data.get("counts").get("skuCount").asInt()).isEqualTo(2);
+        assertThat(data.get("counts").get("productCount").asInt()).isEqualTo(2);
+        assertThat(data.get("counts").get("lowStockSkuCount").asInt()).isOne();
+        assertThat(data.get("inventory").size()).isEqualTo(2);
+        assertThat(data.get("inventory").get(0).get("quantity").asString()).isEqualTo("120");
+        assertThat(data.get("alerts").size()).isOne();
+        assertThat(data.get("recent").size()).isEqualTo(4);
+        assertThat(data.get("topProducts").get(0).get("movementCount").asInt()).isEqualTo(3);
+        assertThat(data.get("warehouses").get(0).get("postedDocumentCount").asInt()).isEqualTo(3);
+        var before=call("GET","dashboards?to="+start,f.token,null,200);
+        assertThat(before.get("trend").size()).isZero();
+        assertThat(before.get("recent").size()).isZero();
+        assertThat(before.get("alerts").size()).isOne();
+        var overview=call("GET","dashboards?warehouseId="+f.warehouse,admin.token,null,200);
+        assertThat(overview.get("recent").size()).isZero();
+        assertThat(overview.get("alerts").size()).isZero();
+        assertThat(overview.get("counts")).isEqualTo(data.get("counts"));
+        jdbc.update("DELETE FROM user_warehouses WHERE user_id=?",f.user);
+        assertThat(call("GET","dashboards",f.token,null,200).get("warehouseCount").asInt()).isZero();
+        call("GET","dashboards?warehouseId="+f.warehouse,f.token,null,403);
     }
 }

@@ -11,7 +11,7 @@ import {
 import { TrendChart } from './TrendChart'
 import { RecentMovements, StockAlerts } from './StockPanels'
 
-function Metric({
+export function Metric({
   label,
   value,
   icon,

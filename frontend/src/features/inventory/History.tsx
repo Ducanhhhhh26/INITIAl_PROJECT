@@ -51,18 +51,24 @@ function Source({ row }: { row: HistoryRow }) {
         {row.postedBy && (
           <>
             <dt>Người ghi sổ</dt>
-            <dd className="break-all">{row.postedBy}</dd>
+            <dd className="break-all">
+              {row.postedByUsername ?? 'Chưa xác định'}
+            </dd>
           </>
         )}
         <dt>Mã phiếu nguồn</dt>
-        <dd className="font-mono text-mono-sm break-all">{data.id}</dd>
+        <dd className="font-mono text-mono-sm break-all">
+          {data.documentCode}
+        </dd>
         <dt>Mã dòng phiếu</dt>
-        <dd className="font-mono text-mono-sm break-all">{item.id}</dd>
+        <dd className="font-mono text-mono-sm break-all">
+          {data.documentCode} · {row.sku}
+        </dd>
         {data.purchaseOrderId && (
           <>
             <dt>Đơn mua hàng liên quan</dt>
             <dd className="font-mono text-mono-sm break-all">
-              {data.purchaseOrderId}
+              {data.orderCode ?? 'Chưa cập nhật'}
             </dd>
           </>
         )}

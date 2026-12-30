@@ -4,7 +4,7 @@ Mặc định dùng REST cho login, logout, Product, SKU, Warehouse, User, tồn
 
 Từ thư mục `frontend`, chạy `npm run dev` và mở [trang đăng nhập](http://localhost:5173/login). Dùng `trung.nguyen` và một chuỗi thử bất kỳ có ít nhất một ký tự khác khoảng trắng. Không nhập mật khẩu thật.
 
-Bản xem thử dùng dữ liệu mô phỏng cho cả đăng nhập và dashboard. Cờ trong sessionStorage chỉ duy trì điều hướng trong tab, không có giá trị xác thực. Không dùng bản này để bảo vệ dữ liệu. Dashboard REST API-034 chưa triển khai. Backend xác thực và giới hạn quyền theo kho. Không lưu JWT vào sessionStorage.
+Bản xem thử dùng dữ liệu mô phỏng cho cả đăng nhập và dashboard. Cờ trong sessionStorage chỉ duy trì điều hướng trong tab, không có giá trị xác thực. Không dùng bản này để bảo vệ dữ liệu. Dashboard REST dùng API-034 cho ADMIN và MANAGER. Các số liệu mẫu chỉ thuộc preview. Backend xác thực và giới hạn quyền theo kho. Không lưu JWT vào sessionStorage.
 
 ## Đối chiếu [SupplyFlow Enterprise WMS](https://stitch.withgoogle.com/projects/589103091795619021)
 
@@ -81,7 +81,7 @@ Dùng `npm run dev` khi chưa có Vite của dự án chạy trên cổng 5173. 
 
 ### Phạm vi hợp đồng
 
-Tài liệu API trong repository ghi bản đề xuất 1.0. Product và Warehouse chỉ có id, name, version. SKU có productId, code, barcode tùy chọn và unit ngoài id, version. Mã SP, mã kho dạng KHO, địa chỉ và trạng thái kho trong Stitch là nhãn mẫu, không gửi trong request. Bản ghi mới hiển thị UUID. Không có trường họ tên trong User. Không đặt độ dài tối đa hoặc ràng buộc trùng tên ngoài hợp đồng. Không có API xóa hoặc ngừng hoạt động Product, SKU, Warehouse. OQ-007 còn mở. Dùng trim và viết hoa mã SKU trước khi so trùng toàn hệ thống, khóa sửa mã và đơn vị đã giao dịch theo đề xuất OQ-002. Đây là giả định của mock.
+Product có id (UUID), productCode, name và version. Cả REST và Preview hiển thị mã như SP-00001 ở danh sách và chi tiết. Có thể tìm mã trong ô tìm sản phẩm. Mã được cấp tự động và giữ nguyên khi đổi tên. Sidebar hiển thị Dữ liệu REST hoặc Dữ liệu mô phỏng theo nguồn đang dùng. Warehouse trả về warehouseCode, regionCode, address và active bên cạnh id, name, version. SKU có productId, code, barcode tùy chọn và unit ngoài id, version. ADMIN nhập khu vực lúc tạo, có thể sửa địa chỉ và xác nhận kho hoạt động. Địa chỉ thiếu hiển thị “Chưa cập nhật”, trạng thái thiếu hiển thị “Chưa xác nhận”. Không có trường họ tên trong User. Không đặt độ dài tối đa hoặc ràng buộc trùng tên ngoài hợp đồng. Không có API xóa hoặc ngừng hoạt động Product, SKU, Warehouse. OQ-007 còn mở. Dùng trim và viết hoa mã SKU trước khi so trùng toàn hệ thống, khóa sửa mã và đơn vị đã giao dịch theo đề xuất OQ-002. Đây là giả định của mock.
 
 `src/api/catalog.ts` định nghĩa DTO và Axios, `src/api/master.ts` chọn adapter. Bản demo chọn preview. Khi có phiên thật, tạo adapter với `masterServices({ mode: 'rest', session })`, nối vòng đời phiên, xử lý hết hạn và nguồn dữ liệu Dashboard/Header với backend. REST tạo User cần password theo NewUser. Không chuyển sang mock khi REST thất bại. Danh sách lấy từng trang tối đa 100 theo hợp đồng, sau đó tìm kiếm và phân trang hiển thị trên snapshot phía client vì API chưa hỗ trợ lọc tên. Cần đánh giá lại chi phí khi danh mục lớn.
 
