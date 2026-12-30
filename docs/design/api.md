@@ -30,10 +30,10 @@ Tuần 2 đã kiểm tra API-001 đến API-016 trên PostgreSQL. Tuần 3 đã 
 | API-010 | POST | `/skus` | Thêm SKU vào Product | A | H | `NewSku` | `201 Sku` | FR-003 | BR-001, BR-011, BR-016 | — | Trùng mã 409, Product sai 422 |
 | API-011 | GET | `/skus` | Tra cứu SKU | A M S | H/T | `—` | `200 Page<Sku>` | FR-003 | BR-001 | P, productId, code, barcode | — |
 | API-012 | PUT | `/skus/{id}` | Cập nhật barcode, mã và đơn vị theo OQ-002 | A | H | `EditSku` | `200 Sku` | FR-003 | BR-001, BR-011, BR-016 | — | ID V, mã trùng hoặc thay đổi bị cấm 409 |
-| API-013 | POST | `/warehouses` | Tạo kho | A | H | `Name` | `201 Warehouse` | FR-004 | BR-011, BR-016 | — | Tên trống 422 |
+| API-013 | POST | `/warehouses` | Tạo kho | A | H | `NewWarehouse` | `201 Warehouse` | FR-004 | BR-011, BR-016 | — | Tên trống 422 |
 | API-014 | GET | `/warehouses` | Liệt kê kho | A M S | H/K | `—` | `200 Page<Warehouse>` | FR-004 | — | P | — |
 | API-015 | GET | `/warehouses/{id}` | Xem kho | A M S | H/K | `—` | `200 Warehouse` | FR-004 | — | — | ID |
-| API-016 | PUT | `/warehouses/{id}` | Cập nhật tên kho | A | H | `Rename` | `200 Warehouse` | FR-004 | BR-011, BR-016 | — | ID V |
+| API-016 | PUT | `/warehouses/{id}` | Cập nhật kho | A | H | `EditWarehouse` | `200 Warehouse` | FR-004 | BR-011, BR-016 | — | ID V |
 | API-017 | GET | `/inventory-balances` | Xem tồn và cảnh báo | M S | K | `—` | `200 Page<Balance>` | FR-005 | BR-002, BR-012 | P, warehouseId, skuId, q, lowStock | — |
 | API-018 | POST | `/stock-documents` | Lập phiếu nhập hoặc xuất trực tiếp | M S | K | `NewDoc` | `201 Doc` | FR-006, FR-007 | BR-003, BR-004 | — | Kho hoặc dòng sai 422 |
 | API-019 | GET | `/stock-documents` | Tìm phiếu trong kho | M S | K | `—` | `200 Page<Doc>` | FR-006, FR-007 | BR-004, BR-005 | P, warehouseId, direction, status, purchaseOrderId | — |
@@ -66,6 +66,8 @@ Các trường liệt kê đều bắt buộc, dấu ? cho phép null. id và m�
 | Login | username, password dạng chuỗi. Sai tên, sai mật khẩu và tài khoản bị khóa dùng cùng phản hồi. |
 | NewUser | username duy nhất, password, role thuộc ADMIN/MANAGER/STAFF, warehouseIds là mảng UUID không trùng. Tài khoản tạo mới chưa khóa. |
 | Access | role, locked kiểu boolean, warehouseIds như NewUser, version. Thay cả tập quyền trong một transaction. |
+| NewWarehouse | name bắt buộc. regionCode tùy chọn gồm 2–8 chữ hoặc số ASCII, bắt đầu bằng chữ, chuẩn hóa chữ hoa. Để trống khi chưa biết khu vực. address tùy chọn. active chỉ nhận true hoặc null theo OQ-007. |
+| EditWarehouse | name, version. Bỏ qua address để giữ nguyên, gửi null hoặc chuỗi trắng để xóa địa chỉ. active=true xác nhận hoạt động, bỏ qua hoặc null giữ trạng thái hiện tại. Không nhận mã kho hay khu vực. |
 | Name / Rename | Name gồm name. Rename gồm name và version. |
 | NewSku / EditSku | NewSku gồm productId, code, unit, barcode?. EditSku gồm code, unit, version, barcode?. Không chuyển Product. Chuẩn hóa và giới hạn sửa sau khi có giao dịch chờ OQ-002. Đề xuất giữ nguyên mã và đơn vị đã dùng để bảo toàn lịch sử. |
 | Version | version nguyên không âm. |
@@ -83,15 +85,17 @@ PO phải có dòng và từ chối trùng skuId với 422. DRAFT trực tiếp 
 | --- | --- |
 | Session | accessToken chuỗi JWT, tokenType là Bearer, expiresAt, userId, role, warehouseIds. UI chỉ dùng quyền này để hiển thị. |
 | User | id, username, role, locked, warehouseIds, version |
-| Product / Warehouse / Supplier | id, name, version |
+| Product | id (UUID), productCode (chỉ đọc), name, version. API-008 nhận thêm `productCode` để tìm chính xác, bỏ khoảng trắng hai đầu và không phân biệt hoa thường. API-007 và API-009 trả mã do hệ thống cấp. |
+| Warehouse | id, name, version, warehouseCode, regionCode?, address?, active? (null khi chưa xác nhận) |
+| Supplier | id, name, version, supplierCode |
 | Sku | id, productId, code, unit, barcode (string hoặc null), version |
 | Balance | warehouseId, skuId, onHand ≥ 0, minimumStock? ≥ 0, lowStock? boolean theo BR-012 và OQ-003 |
 | Item | id + Line |
-| Doc | id, warehouseId, direction, status DRAFT/POSTED, version, postedAt?, purchaseOrderId?, items là mảng Item |
-| Movement | id, warehouseId, skuId, stockDocumentId, stockDocumentItemId, direction, quantity, postedAt, postedBy (UUID). Mở nguồn qua API-020. |
-| Po | id, warehouseId, supplierId, status DRAFT/PENDING_APPROVAL/APPROVED/RECEIVED, version, items là mảng Item |
-| PoView | MANAGER nhận Po. STAFF chỉ nhận id, warehouseId, status, version và items của PO APPROVED, không lọc supplierId. |
-| Received | purchaseOrderId, status RECEIVED, version của PO, stockDocumentId của phiếu nhập đã POSTED |
+| Doc | id, documentCode, orderCode?, warehouseId, direction, status DRAFT/POSTED, version, postedAt?, purchaseOrderId?, items là mảng Item |
+| Movement | id, documentCode, orderCode?, postedByUsername, warehouseId, skuId, stockDocumentId, stockDocumentItemId, direction, quantity, postedAt, postedBy (UUID). Mở nguồn qua API-020. |
+| Po | id, orderCode, warehouseId, supplierId, status DRAFT/PENDING_APPROVAL/APPROVED/RECEIVED, version, items là mảng Item |
+| PoView | MANAGER nhận Po. STAFF chỉ nhận id, orderCode, warehouseId, status, version và items của PO APPROVED, không lọc supplierId. |
+| Received | orderCode, documentCode, purchaseOrderId, status RECEIVED, version của PO, stockDocumentId của phiếu nhập đã POSTED |
 | Dashboard | warehouses là mảng {warehouseId, lowStockSkuCount, postedDocumentCount}. Đếm riêng từng kho, mỗi phiếu một lần. Xem phần API-034 bên dưới. |
 | Audit | id, actorId?, action, objectType, objectId, occurredAt, warehouseId?, result |
 
@@ -152,6 +156,8 @@ Các giá trị giả lập minh họa hợp đồng. Mỗi cặp là request bo
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000003",
+  "documentCode": "PN-20261212-001",
+  "orderCode": null,
   "warehouseId": "00000000-0000-4000-8000-000000000001",
   "direction": "IN",
   "items": [
@@ -179,6 +185,8 @@ Các giá trị giả lập minh họa hợp đồng. Mỗi cặp là request bo
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000003",
+  "documentCode": "PN-20261212-001",
+  "orderCode": null,
   "warehouseId": "00000000-0000-4000-8000-000000000001",
   "direction": "IN",
   "items": [
@@ -233,6 +241,7 @@ Các giá trị giả lập minh họa hợp đồng. Mỗi cặp là request bo
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000010",
+  "orderCode": "PO-20261212-001",
   "warehouseId": "00000000-0000-4000-8000-000000000001",
   "supplierId": "00000000-0000-4000-8000-000000000005",
   "items": [
@@ -264,6 +273,8 @@ Các giá trị giả lập minh họa hợp đồng. Mỗi cặp là request bo
 ```json
 {
   "purchaseOrderId": "00000000-0000-4000-8000-000000000010",
+  "orderCode": "PO-20261212-001",
+  "documentCode": "PN-20261212-002",
   "status": "RECEIVED",
   "version": 3,
   "stockDocumentId": "00000000-0000-4000-8000-000000000012"
@@ -307,6 +318,6 @@ GET /api/v1/dashboards nhận warehouseId tùy chọn cùng from (bao gồm) và
 | trend | Mỗi ngày phát sinh và đơn vị có day, unit, inbound, outbound. Tổng số lượng là chuỗi nguyên. |
 | topProducts | Tối đa 5 sản phẩm xếp theo số dòng movement, gồm productId, product, movementCount. Không cộng số lượng khác đơn vị. |
 | alerts | MANAGER xem tối đa 10 cặp kho–SKU hết hàng hoặc dưới ngưỡng, ưu tiên hết hàng. min null nếu chưa cấu hình. |
-| recent | MANAGER xem 5 movement mới nhất trong kỳ, kèm chứng từ, kho, sản phẩm, SKU, đơn vị, hướng, số lượng và thời gian. |
+| recent | MANAGER xem 5 movement mới nhất trong kỳ, kèm chứng từ (documentCode), kho (warehouseCode), sản phẩm, SKU, đơn vị, hướng, số lượng và thời gian. |
 
 ADMIN nhận hai mảng chi tiết rỗng. Khoảng thời gian chỉ giới hạn phiếu đã ghi sổ, xu hướng, xếp hạng và giao dịch gần đây. Tồn, cảnh báo, danh mục và trạng thái PO luôn là hiện tại.

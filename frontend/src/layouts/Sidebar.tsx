@@ -83,7 +83,7 @@ export function Sidebar({
       <div className="p-3 border-t border-sidebar-border">
         <div className="px-3 py-2 rounded-md bg-sidebar-hover flex items-center gap-2 text-body-sm text-sidebar-muted">
           <span className="size-2 rounded-full bg-success" />
-          {!collapsed && 'Dữ liệu mô phỏng'}
+          {!collapsed && (preview ? 'Dữ liệu mô phỏng' : 'Dữ liệu REST')}
         </div>
       </div>
     </aside>

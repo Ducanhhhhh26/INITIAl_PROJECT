@@ -146,7 +146,7 @@ function Variants({
       <header className="border-b border-border p-5 flex items-center justify-between">
         <div className="min-w-0">
           <span className="font-mono text-mono-sm text-text-secondary">
-            {master.productCode(product.id)}
+            {product.productCode}
           </span>
           <h2 className="text-title-md mt-1">{product.name}</h2>
         </div>
@@ -248,7 +248,7 @@ export function Products({ admin }: { admin: boolean }) {
     ? variants.find((s) => s.barcode === q.trim())
     : undefined
   const rows = (data?.items ?? []).filter((p) => {
-    if (exactBarcode)
+    if (exactBarcode && p.productCode !== q.trim().toUpperCase())
       return (
         p.id === exactBarcode.productId && (!unit || exactBarcode.unit === unit)
       )
@@ -258,7 +258,7 @@ export function Products({ admin }: { admin: boolean }) {
       [
         p.name,
         p.id,
-        master.productCode(p.id),
+        p.productCode,
         ...group.flatMap((s) => [s.code, s.barcode ?? '']),
       ].some((s) => s.toLowerCase().includes(q.trim().toLowerCase()))
     )
@@ -316,7 +316,7 @@ export function Products({ admin }: { admin: boolean }) {
                     row.id === selected?.id ? 'bg-primary-tint/50' : ''
                   }
                 >
-                  <td title={row.id}>{master.productCode(row.id)}</td>
+                  <td>{row.productCode}</td>
                   <td>
                     <button
                       className="text-left text-label-lg hover:text-primary"
@@ -360,7 +360,7 @@ export function Products({ admin }: { admin: boolean }) {
             if (editor.type === 'product' && !editor.row) {
               setUnit('')
               setQ('')
-              page.last(data.items.length)
+              page.show((item) => item.id === next)
             }
             select(next)
             edit(undefined)

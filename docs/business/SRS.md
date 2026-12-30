@@ -81,7 +81,7 @@ Các FR là baseline đề xuất. Xem [quy tắc đã chốt](#10-business-rule
 | --- | --- | --- | --- |
 | FR-001 | P0 | **Đăng nhập và đăng xuất.** Xác thực và kết thúc quyền truy cập của phiên hiện tại. | auth |
 | FR-002 | P0 | **Quản lý người dùng và quyền kho.** Tạo, khóa tài khoản, gán vai trò và phạm vi kho. | user |
-| FR-003 | P0 | **Quản lý Product và SKU.** Tạo và cập nhật danh mục, bảo vệ mã SKU và lịch sử giao dịch. | product |
+| FR-003 | P0 | **Quản lý Product và SKU.** Tự cấp mã sản phẩm duy nhất, bất biến dạng SP-00001. Tìm theo mã, bảo vệ mã SKU và lịch sử giao dịch. | product |
 | FR-004 | P0 | **Quản lý kho.** Tạo, cập nhật và tra cứu kho theo quyền. | warehouse |
 | FR-005 | P0 | **Tra cứu tồn và cảnh báo thấp.** Xem tồn theo kho–SKU và cảnh báo khi thấp hơn ngưỡng. | inventory |
 | FR-006 | P0 | **Nhập kho trực tiếp.** Tạo, sửa DRAFT và ghi sổ phiếu nhập trực tiếp. | stock, inventory |
@@ -492,6 +492,7 @@ Với vai trò ADMIN, tôi cần khả năng tạo và cập nhật danh mục, 
 | AC-003-02 | SKU đã có Stock Movement | ADMIN gọi API xóa SKU | SKU và movement vẫn tồn tại. |
 | AC-003-03 | Mã SKU mới | ADMIN tạo Product và SKU rồi cập nhật tên Product | Tra cứu thấy tên mới và đúng SKU thuộc Product đó. |
 | AC-003-04 | Hai Product khác nhau và cùng một mã SKU mới | Hai yêu cầu tạo SKU chạy đồng thời | Chỉ một SKU được lưu cho mã đó trên toàn hệ thống. |
+| AC-003-05 | Hai sản phẩm được tạo đồng thời | Tra cứu từng mã SP sau khi đổi tên | Mỗi mã trả về đúng sản phẩm, giữ nguyên UUID, mã SP, liên kết SKU và mã vạch. |
 
 
 ### US-004

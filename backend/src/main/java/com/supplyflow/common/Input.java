@@ -9,7 +9,7 @@ public record Input(Map<String,Object> fields) {
         fields.forEach((name,value) -> {
             if (value == null) return;
             boolean valid = switch (name) {
-                case "locked" -> value instanceof Boolean;
+                case "locked","active" -> value instanceof Boolean;
                 case "warehouseIds" -> value instanceof List<?>;
                 case "version" -> value instanceof Integer || value instanceof Long;
                 default -> value instanceof String;

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { currentSession, master } from '../../api/master'
-import { collect } from '../../api/catalog'
+import { collect, siteLabel } from '../../api/catalog'
 import { services, type Dashboard } from '../../api/services'
 import type { Scope } from '../../layouts/AppLayout'
 import { Card, Icon, Select } from '../../components/UI'
@@ -42,7 +42,7 @@ export function RestDashboard() {
             value={warehouse}
             options={[
               { label: 'Tất cả kho (' + sites.data.length + ')', value: 'all' },
-              ...sites.data.map((w) => ({ value: w.id, label: w.name })),
+              ...sites.data.map((w) => ({ value: w.id, label: siteLabel(w) })),
             ]}
             onChange={(e) => setWarehouse(e.target.value)}
           />
@@ -210,8 +210,8 @@ function Results({
             data={{
               movements: data.recent.map((m) => ({
                 key: m.id,
-                id: m.documentId.slice(0, 8),
-                code: m.warehouse,
+                id: m.documentCode,
+                code: m.warehouse + ' · ' + m.warehouseCode,
                 product: m.sku + ' · ' + m.product,
                 amount:
                   (m.direction === 'IN' ? '+' : '−') +

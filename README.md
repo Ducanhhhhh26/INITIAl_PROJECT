@@ -239,6 +239,12 @@ Chọn **Lưu nháp** rồi mở lại từ **Mở bản nháp**. Chỉ **Ghi s�
 
 Trong REST, ADMIN thêm nhà cung cấp. MANAGER chọn kho, nhà cung cấp, SKU và số lượng, lưu nháp rồi mở lại để trình. OQ-004 yêu cầu MANAGER khác người lập có quyền cùng kho để duyệt. Mỗi SKU chỉ được xuất hiện một lần trên PO. Các quản lý mẫu ban đầu có phạm vi khác nhau. ADMIN có thể cấp kho chung trong phần người dùng. MANAGER hoặc STAFF của kho kiểm đếm trước khi chọn **Nhận đủ hàng**. Khi nhận thành công, hệ thống trả mã phiếu nhập.
 
+### Mã nghiệp vụ và thông tin kho
+
+Flyway V6 và V7 tự cấp mã cho dữ liệu cũ và mới. Dùng SP-00001, KHO-HN-001, NCC-00001 để tra danh mục. Tìm phiếu bằng PN-YYYYMMDD-001, PX-YYYYMMDD-001 và đơn mua bằng PO-YYYYMMDD-001. UUID vẫn dùng cho liên kết API. SKU và barcode giữ nguyên. Tài khoản dùng username theo SRS.
+
+ADMIN có thể nhập mã khu vực khi tạo kho. Bỏ trống để nhận mã dạng KHO-001. Có thể sửa địa chỉ và xác nhận kho đang hoạt động. Kho cũ chưa có thông tin sẽ hiển thị “Chưa cập nhật” và “Chưa xác nhận”. OQ-007 vẫn mở nên chưa có thao tác ngừng hoạt động. Preview dùng cùng định dạng mã cho danh mục kho, sản phẩm và chứng từ mẫu. Quản lý nhà cung cấp và đơn mua hàng cần chế độ REST.
+
 Flyway V5 đã được kiểm chứng trên PostgreSQL 17 và áp dụng vào dev. Xem [báo cáo mua hàng](docs/reports/week4-purchasing-report.md).
 
 ## Tuần 5 · Kiểm chứng MVP

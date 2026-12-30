@@ -1,4 +1,4 @@
-import { inventory, reference } from '../mocks/inventory'
+import { inventory } from '../mocks/inventory'
 import { ledger } from '../mocks/store'
 import { restInventory, restDocuments } from './inventory'
 import type { Session } from './services'
@@ -11,7 +11,6 @@ import {
 import { products, skus } from '../mocks/products'
 import { warehouses } from '../mocks/warehouses'
 import { users } from '../mocks/users'
-import { locationFor, productCode } from '../mocks/catalog'
 
 // Choose an adapter once, never retry a failed REST request against mock data.
 export function masterServices(
@@ -21,13 +20,10 @@ export function masterServices(
     return {
       mode: source.mode,
       inventory,
-      reference,
       products,
       skus,
       warehouses,
       users,
-      productCode,
-      locationFor,
       hasHistory: (id: string) => ledger.used.has(id),
       createUser: (input: AccountInput) => users.create(input),
     }
@@ -38,15 +34,8 @@ export function masterServices(
     ...restCatalog(session),
     inventory: restInventory(session),
     documents: restDocuments(session),
-    reference: (id: string) => id,
     warehouses: restWarehouses(session),
     users: accounts,
-    productCode: (id: string) => id,
-    locationFor: (id: string) => ({
-      code: id,
-      address: '—',
-      active: undefined,
-    }),
     // The API decides whether PUT is allowed and returns 409 for a used SKU.
     hasHistory: () => false,
     createUser: (input: AccountInput, form: FormData) =>

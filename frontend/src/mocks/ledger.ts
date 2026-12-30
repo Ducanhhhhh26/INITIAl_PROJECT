@@ -42,7 +42,6 @@ type Sample = {
   minimum: number
   change: number
   time: string
-  reference: string
   po?: boolean
 }
 const samples: Sample[][] = [
@@ -53,7 +52,6 @@ const samples: Sample[][] = [
       minimum: 300,
       change: 450,
       time: '14T15:40',
-      reference: 'PN-2026-0142',
     },
     {
       code: 'TEM-100150',
@@ -61,7 +59,6 @@ const samples: Sample[][] = [
       minimum: 50,
       change: -50,
       time: '14T11:05',
-      reference: 'PX-2026-0316',
     },
     {
       code: 'ZBR-DS22',
@@ -69,7 +66,6 @@ const samples: Sample[][] = [
       minimum: 10,
       change: -5,
       time: '14T09:50',
-      reference: 'PX-2026-0317',
     },
   ],
   [
@@ -79,7 +75,6 @@ const samples: Sample[][] = [
       minimum: 120,
       change: -120,
       time: '14T14:15',
-      reference: 'PX-2026-0318',
     },
   ],
   [
@@ -89,7 +84,6 @@ const samples: Sample[][] = [
       minimum: 80,
       change: 80,
       time: '14T11:20',
-      reference: 'PN-2026-0141',
       po: true,
     },
     {
@@ -98,13 +92,18 @@ const samples: Sample[][] = [
       minimum: 30,
       change: -10,
       time: '13T16:45',
-      reference: 'PX-2026-0315',
     },
   ],
 ]
 export function buildLedger() {
   const documents = new Map<string, StockDocument>()
   const references = new Map<string, string>()
+  const counters = new Map<string, number>()
+  function issue(prefix: string) {
+    const n = (counters.get(prefix) ?? 0) + 1
+    counters.set(prefix, n)
+    return prefix + '-' + String(n).padStart(3, '0')
+  }
   const minimums = new Map<string, number>()
   const movements: Movement[] = []
   const variants = skus.filter((s) => /^SKU-P\d+-/.test(s.code))
@@ -132,7 +131,12 @@ export function buildLedger() {
         ...line,
         id: seedId(20000 + movements.length + i),
       }))
+      const day = '2026' + time.slice(0, 5).replace('-', '')
+      const documentCode = issue((direction === 'IN' ? 'PN-' : 'PX-') + day)
+      const orderCode = example?.po ? issue('PO-' + day) : null
       const source = {
+        documentCode,
+        orderCode,
         id,
         warehouseId,
         direction,
@@ -143,15 +147,13 @@ export function buildLedger() {
         purchaseOrderId: example?.po ? seedId(40000 + number) : null,
       }
       documents.set(id, source)
-      references.set(
-        id,
-        example?.reference ??
-          (direction === 'IN' ? 'PN' : 'PX') + '-2026-' + (1000 + number),
-      )
+      references.set(id, documentCode)
       for (const item of items)
         movements.push({
           id: seedId(30000 + movements.length),
           stockDocumentId: id,
+          documentCode,
+          orderCode,
           stockDocumentItemId: item.id,
           warehouseId,
           skuId: item.skuId,

@@ -75,7 +75,7 @@ class PostgresIntegrationTest {
     void migratesDatabaseAndExposesHealthOnly() throws Exception {
         try (var connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), MIGRATION_USER, MIGRATION_PASSWORD);
              var statement = connection.createStatement();
-             var rows = statement.executeQuery("SELECT count(*)=5 AND bool_and(success) AS success FROM flyway_schema_history WHERE version IN ('1','2','3','4','5')")) {
+             var rows = statement.executeQuery("SELECT count(*)=7 AND bool_and(success) AS success FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6','7')")) {
             assertThat(rows.next()).isTrue();
             assertThat(rows.getBoolean("success")).isTrue();
         }
@@ -140,7 +140,13 @@ class PostgresIntegrationTest {
         var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/products")
             .header("Authorization",auth).contentType("application/json").content("{\"name\":\"Box\"}"))
             .andExpect(status().isCreated()).andReturn().getResponse();
-        String id=new tools.jackson.databind.ObjectMapper().readTree(result.getContentAsString()).get("id").asString();
+        var product=json.readTree(result.getContentAsString());
+        String id=product.get("id").asString();
+        String code=product.get("productCode").asString();
+        assertThat(code).matches("SP-[0-9]{5,}");
+        var found=call("GET","products?productCode="+code.toLowerCase(Locale.ROOT),auth,null,200);
+        assertThat(found.get("totalElements").asInt()).isOne();
+        assertThat(found.get("items").get(0).get("id").asString()).isEqualTo(id);
         String sku="{\"productId\":\""+id+"\",\"code\":\"BOX\",\"unit\":\"pcs\",\"barcode\":\"00017\"}";
         for(int expected:new int[]{201,409}) {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/skus")
@@ -155,6 +161,8 @@ class PostgresIntegrationTest {
         }
         assertThat(jdbc.queryForObject("SELECT name FROM products WHERE id=?",String.class,java.util.UUID.fromString(id)))
             .isEqualTo("Box XL");
+        assertThat(jdbc.queryForObject("SELECT product_code FROM products WHERE id=?",String.class,UUID.fromString(id)))
+            .isEqualTo(code);
     }
 
     @Autowired com.supplyflow.auth.service.Tokens tokens;
@@ -186,10 +194,18 @@ class PostgresIntegrationTest {
         call("POST","products",admin,Map.of("name"," "),422);
         call("POST","products",admin,Map.of("name",5),400);
         call("GET","warehouses/"+UUID.randomUUID(),admin,null,404);
-        var first=call("POST","warehouses",admin,Map.of("name","A"),201).get("id").asString();
+        var createdSite=call("POST","warehouses",admin,Map.of("name","A","regionCode"," hn ","address","QA"),201);
+        var first=createdSite.get("id").asString();
+        assertThat(createdSite.get("warehouseCode").asString()).matches("KHO-HN-[0-9]{3,}");
+        assertThat(createdSite.get("address").asString()).isEqualTo("QA");
+        assertThat(createdSite.get("active").isNull()).isTrue();
         var second=call("POST","warehouses",admin,Map.of("name","B"),201).get("id").asString();
-        var rename=Map.of("name","C","version",0);
-        call("PUT","warehouses/"+first,admin,rename,200);
+        var rename=Map.of("name","C","version",0,"address","New QA","active",true);
+        var updatedSite=call("PUT","warehouses/"+first,admin,rename,200);
+        assertThat(updatedSite.get("warehouseCode")).isEqualTo(createdSite.get("warehouseCode"));
+        assertThat(updatedSite.get("address").asString()).isEqualTo("New QA");
+        assertThat(updatedSite.get("active").asBoolean()).isTrue();
+        call("PUT","warehouses/"+first,admin,Map.of("name","C","version",1,"regionCode","DN"),400);
         call("PUT","warehouses/"+first,admin,rename,409);
         var product=call("POST","products",admin,Map.of("name","Labels"),201).get("id").asString();
         var sku=call("POST","skus",admin,Map.of("code","qa-1","productId",product,"unit","box","barcode","00088"),201);

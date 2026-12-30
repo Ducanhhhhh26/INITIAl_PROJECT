@@ -24,8 +24,21 @@ export const warehouses: WarehouseService = {
   },
   async create(body) {
     await authorize(true)
+    const regionCode = body.regionCode?.trim().toUpperCase() || null
+    if (regionCode && !/^[A-Z][A-Z0-9]{1,7}$/.test(regionCode))
+      throw new Problem(422, 'Mã khu vực không hợp lệ.', 'regionCode')
+    const prefix = regionCode ? 'KHO-' + regionCode + '-' : 'KHO-'
+    const used = new Set(snapshot().warehouses.map((w) => w.warehouseCode))
+    let n = 1
+    while (used.has(prefix + String(n).padStart(3, '0'))) n++
+    if (body.active === false)
+      throw new Problem(422, 'Không hỗ trợ ngừng hoạt động.')
     const row = {
       id: crypto.randomUUID(),
+      regionCode,
+      warehouseCode: prefix + String(n).padStart(3, '0'),
+      address: body.address?.trim() || null,
+      active: body.active ?? null,
       version: 0,
       name: required(body.name, 'name'),
     }
@@ -36,8 +49,13 @@ export const warehouses: WarehouseService = {
     await authorize(true)
     const rows = snapshot().warehouses
     const old = forUpdate(rows, id, body.version)
+    if (body.active === false)
+      throw new Problem(422, 'Không hỗ trợ ngừng hoạt động.')
     const row = {
-      id,
+      ...old,
+      address:
+        body.address === undefined ? old.address : body.address?.trim() || null,
+      active: body.active ?? old.active,
       name: required(body.name, 'name'),
       version: old.version + 1,
     }

@@ -30,8 +30,8 @@ public class DevSeed implements ApplicationRunner {
         UUID[] warehouses = new UUID[3];
         for (int i=0; i<3; i++) {
             warehouses[i]=UUID.randomUUID();
-            db.update("INSERT INTO warehouses(id,name) VALUES(?,?)", warehouses[i],
-                java.util.List.of("Kho Hà Nội","Kho Đà Nẵng","Kho TP.HCM").get(i));
+            db.update("INSERT INTO warehouses(id,name,region_code) VALUES(?,?,?)", warehouses[i],
+                java.util.List.of("Kho Hà Nội","Kho Đà Nẵng","Kho TP.HCM").get(i), java.util.List.of("HN","DN","HCM").get(i));
         }
         var encoder=new BCryptPasswordEncoder(12);
         String[] names={"manager1","manager2","staff1","staff2","staff3"};

@@ -15,7 +15,7 @@ assert(
     env.DEV_BACKEND_URL === 'http://127.0.0.1:8189',
 )
 const server = await createServer({
-  server: { host: '127.0.0.1', strictPort: true },
+  server: { host: '127.0.0.1', port: 5189, hmr: false },
 })
 await server.listen()
 let browser
@@ -71,7 +71,7 @@ try {
     page
       .locator('main fieldset select')
       .first()
-      .selectOption({ label: 'Kho QA ' + id })
+      .selectOption({ label: 'Kho QA ' + id + ' · KHO-QA-001' })
   const add = async (q) => {
     await page.fill('input[name=sku]', code)
     await page.fill('input[name=quantity]', String(q))
@@ -87,7 +87,7 @@ try {
     await page.getByText(/^Đã ghi sổ ·/).waitFor()
     await page.locator('fieldset:enabled').waitFor()
   }
-  await page.goto('http://127.0.0.1:5173/login')
+  await page.goto(server.resolvedUrls.local[0] + 'login')
   await login()
   if (!env.SF_RECHECK) {
     await go('/stock/in')
@@ -177,11 +177,13 @@ try {
   }
   await stock(140)
   await go('/stock/movements')
-  await page.locator('main input[type=search]').fill(code)
-  await row.first().waitFor()
-  assert.equal(await row.count(), 3)
+  const history = page.locator('.movement-log')
+  await history.locator('input[type=search]').fill(code)
+  const movements = history.locator('tbody tr').filter({ hasText: code })
+  await movements.nth(2).waitFor()
+  assert.equal(await movements.count(), 3)
   await widths()
-  await row.first().locator('button').first().click()
+  await movements.first().locator('button').first().click()
   await page.getByText('Người ghi sổ').waitFor()
   await page.keyboard.press('Escape')
   if (!env.SF_RECHECK) {

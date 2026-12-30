@@ -1,11 +1,11 @@
-import { locationFor, locations, skus } from './catalog'
+import { locations, skus } from './catalog'
 import { actor, ledger, snapshot, visibleWarehouses, Problem } from './store'
 import { reference } from './inventory'
 import { midnight, stockTime } from '../features/inventory/stock'
 function activeWarehouses() {
   return visibleWarehouses()
-    .filter((w) => locationFor(w.id).active)
-    .map((w) => ({ ...w, code: locationFor(w.id).code }))
+    .filter((w) => w.active !== false)
+    .map((w) => ({ ...w, code: w.warehouseCode }))
 }
 export function warehouseOptions(compact = false) {
   const warehouses = activeWarehouses()
@@ -108,7 +108,9 @@ export function previewDashboard(code: string, period: string, unit: string) {
           return {
             key: m.id,
             id: reference(m.stockDocumentId),
-            code: locationFor(m.warehouseId).code,
+            code:
+              selected.find((w) => w.id === m.warehouseId)?.warehouseCode ??
+              '—',
             product: products.get(sku.productId)!,
             amount:
               (m.direction === 'IN' ? '+' : '-') + m.quantity + ' ' + sku.unit,

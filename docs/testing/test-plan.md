@@ -21,7 +21,7 @@ Dùng Chromium, Vite dev và tab mới cho từng bộ. Chạy qa/check-input.mj
 
 ## QA tuần 3
 
-Dùng Java 21, Gradle Wrapper, Docker Engine, Node 22, Chrome và playwright-core có sẵn. Với Windows, kiểm tra dung lượng ổ C và cache trước khi chạy. Chạy từ thư mục gốc. Không cần seed hay khởi động PostgreSQL dev. Cổng 5173 và 8189 cần trống.
+Dùng Java 21, Gradle Wrapper, Docker Engine, Node 22, Chrome và playwright-core có sẵn. Với Windows, kiểm tra dung lượng ổ C và cache trước khi chạy. Chạy từ thư mục gốc. Không cần seed hay khởi động PostgreSQL dev. Backend QA cần cổng 8189. Vite QA tự chọn cổng trống từ 5189, độc lập với frontend dev.
 
 ```powershell
 $env:Path = 'D:\DevCache\sf-node22\node_modules\node-win-x64\bin;' + $env:Path
@@ -51,3 +51,9 @@ Dùng cùng lệnh chromeStockQa ở trên. Trong PostgreSQL độc lập, kiể
 ## Phase 5.1 · Dashboard
 
 Chạy gradlew.bat clean build test integrationTest và gradlew.bat chromeStockQa với môi trường Chrome ở mục QA tuần 3. AnalyticsScopeTest và dashboardScopesDatesUnitsAndDetails kiểm tra 401/403, quyền kho, thu hồi quyền, khoảng nửa mở, DRAFT, hai đơn vị, cảnh báo và phiếu nhiều dòng. Runner đặt ngưỡng 121 cho SKU QA tại Hà Nội trong Testcontainers sau khi hoàn thành luồng nhận 100, nhập 50 và xuất 30. dashboard.mjs đối chiếu KPI, PO, cảnh báo, trạng thái rỗng, lỗi 503, thử lại và 4 chiều rộng trước và sau restart. verifyLedger đối chiếu số liệu SQL độc lập. Không đặt ngưỡng trên dev.
+
+## Mã nghiệp vụ và dữ liệu kho
+
+- Chạy BusinessCodeMigrationTest trên PostgreSQL 17 tạm trước khi nâng cấp dev. Kiểm tra phiếu POSTED từ V6, ranh giới ngày UTC+7, mã bất biến, trạng thái và địa chỉ NULL, 12 lần tạo PX đồng thời.
+- Đối chiếu dữ liệu các bảng cũ trước và sau V7, loại các cột mới khỏi phép so sánh. Kiểm tra quyền ADMIN, xung đột version và mã khu vực trong PostgresIntegrationTest.
+- Chạy chromeStockQa cho REST và trang QA warehouses, history, scope trong Preview. Kiểm tra tìm mã kho, xác nhận trạng thái, sửa địa chỉ, mã PN/PX trong lịch sử và phạm vi kho sau đăng nhập lại.

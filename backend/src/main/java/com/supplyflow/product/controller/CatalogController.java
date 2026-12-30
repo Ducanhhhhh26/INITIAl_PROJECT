@@ -17,8 +17,9 @@ public class CatalogController {
 
     @GetMapping("/products")
     public Catalog.Page<Catalog.Product> products(@RequestParam(name="page",defaultValue="0") int page,
-            @RequestParam(name="size",defaultValue="20") int size) {
-        return catalog.list(page,size);
+            @RequestParam(name="size",defaultValue="20") int size,
+            @RequestParam(name="productCode",required=false) String productCode) {
+        return catalog.list(page,size,productCode);
     }
     @GetMapping("/skus")
     public Catalog.Page<Catalog.Sku> skus(@RequestParam(name="page",defaultValue="0") int page,

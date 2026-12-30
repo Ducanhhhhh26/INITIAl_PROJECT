@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { Icon, Select } from '../../components/UI'
 import type { Scope } from '../../layouts/AppLayout'
+import { siteLabel } from '../../api/catalog'
 import { preview } from '../../api/master'
 import { warehouseOptions } from '../../mocks/dashboard'
 import { Modal, Search, Table, useList, usePage } from '../master/Controls'
@@ -92,7 +93,10 @@ function SiteFilter({ data }: { data: Records }) {
             )
           : [
               { value: 'all', label: 'Tất cả kho được phân quyền' },
-              ...data.warehouses.map((w) => ({ value: w.id, label: w.name })),
+              ...data.warehouses.map((w) => ({
+                value: w.id,
+                label: siteLabel(w),
+              })),
             ]
       }
       value={warehouse}
@@ -169,7 +173,10 @@ function Balances({ data }: { data: Records }) {
           aria-label="Sản phẩm"
           options={[
             { label: 'Tất cả sản phẩm', value: '' },
-            ...data.products.map((p) => ({ label: p.name, value: p.id })),
+            ...data.products.map((p) => ({
+              label: p.name + ' · ' + p.productCode,
+              value: p.id,
+            })),
           ]}
           value={product}
           onChange={(e) => {

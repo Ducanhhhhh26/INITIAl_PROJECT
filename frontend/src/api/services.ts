@@ -26,6 +26,8 @@ export type Dashboard = {
   recent: {
     id: string
     documentId: string
+    documentCode: string
+    warehouseCode: string
     warehouse: string
     product: string
     sku: string

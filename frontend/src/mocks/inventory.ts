@@ -69,5 +69,5 @@ export function reference(id: string) {
     !user.warehouseIds.includes(doc.warehouseId)
   )
     throw forbidden()
-  return ledger.references.get(id) ?? id
+  return doc.documentCode!
 }

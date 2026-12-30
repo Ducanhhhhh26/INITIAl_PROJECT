@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { collect, type Warehouse } from '../../api/catalog'
 import { Icon } from '../../components/UI'
+import { Problem } from '../../api/problem'
 import { master } from '../../api/master'
 import {
   Actions,
@@ -26,9 +27,9 @@ const loadAdmin = async () => {
   return { items, users }
 }
 const status = (w: Warehouse) =>
-  master.locationFor(w.id).active === undefined
-    ? '—'
-    : master.locationFor(w.id).active
+  w.active == null
+    ? 'Chưa xác nhận'
+    : w.active
       ? 'Đang hoạt động'
       : 'Ngừng hoạt động'
 export function Warehouses({ admin }: { admin: boolean }) {
@@ -39,10 +40,10 @@ export function Warehouses({ admin }: { admin: boolean }) {
   const [editor, edit] = useState<Warehouse | 'new'>()
   const { toast, notify } = useToast()
   const rows = (data?.items ?? []).filter((w) => {
-    const { address, code } = master.locationFor(w.id)
+    const { address, warehouseCode } = w
     return (
       (!filter || status(w) === filter) &&
-      [w.name, code, address, w.id].some((s) =>
+      [w.name, warehouseCode, address ?? '', w.id].some((s) =>
         s.toLowerCase().includes(q.trim().toLowerCase()),
       )
     )
@@ -72,17 +73,16 @@ export function Warehouses({ admin }: { admin: boolean }) {
             page.reset()
           }}
         />
-        {master.mode === 'preview' && (
-          <Filter
-            title="Tất cả trạng thái"
-            values={['Đang hoạt động', 'Ngừng hoạt động']}
-            value={filter}
-            change={(s) => {
-              setFilter(s)
-              page.reset()
-            }}
-          />
-        )}
+
+        <Filter
+          title="Tất cả trạng thái"
+          values={['Đang hoạt động', 'Ngừng hoạt động', 'Chưa xác nhận']}
+          value={filter}
+          change={(s) => {
+            setFilter(s)
+            page.reset()
+          }}
+        />
         {admin && (
           <button className="primary" onClick={() => edit('new')}>
             <Icon name="add" />
@@ -102,7 +102,7 @@ export function Warehouses({ admin }: { admin: boolean }) {
                 key={w.id}
                 className={w.id === selected?.id ? 'bg-primary-tint/50' : ''}
               >
-                <td>{master.locationFor(w.id).code}</td>
+                <td>{w.warehouseCode}</td>
                 <td>
                   <button
                     className="text-left text-label-lg hover:text-primary"
@@ -112,12 +112,12 @@ export function Warehouses({ admin }: { admin: boolean }) {
                   </button>
                 </td>
                 <td className="text-text-secondary">
-                  {master.locationFor(w.id).address}
+                  {w.address || 'Chưa cập nhật'}
                 </td>
                 <td>
                   <span
                     className={
-                      master.locationFor(w.id).active
+                      w.active
                         ? 'badge bg-success-tint text-on-success-tint'
                         : 'badge bg-surface-subtle text-text-secondary'
                     }
@@ -139,7 +139,7 @@ export function Warehouses({ admin }: { admin: boolean }) {
           <aside className="panel p-5 grid gap-4 break-words scroll-mt-20">
             <div className="flex justify-between gap-2 items-center flex-wrap">
               <span className="font-mono text-mono-sm break-all">
-                {master.locationFor(selected.id).code}
+                {selected.warehouseCode}
               </span>
               <span className="text-label-md text-text-secondary">
                 {status(selected)}
@@ -149,7 +149,7 @@ export function Warehouses({ admin }: { admin: boolean }) {
               <div className="min-w-0">
                 <h2 className="text-title-md">{selected.name}</h2>
                 <p className="text-text-secondary text-body-sm">
-                  {master.locationFor(selected.id).address}
+                  {selected.address || 'Chưa cập nhật'}
                 </p>
               </div>
               {admin && (
@@ -192,17 +192,29 @@ export function Warehouses({ admin }: { admin: boolean }) {
           close={() => edit(undefined)}
           submit={async (form) => {
             const name = String(form.get('name'))
+            const details = {
+              name,
+              address: String(form.get('address')).trim() || null,
+              ...(form.has('active') ? { active: true } : {}),
+            }
+            const regionCode = String(form.get('regionCode') ?? '').trim()
+            if (regionCode && !/^[a-zA-Z][a-zA-Z0-9]{1,7}$/.test(regionCode))
+              throw new Problem(
+                422,
+                'Nhập 2–8 ký tự, bắt đầu bằng chữ cái.',
+                'regionCode',
+              )
             const row =
               editor === 'new'
-                ? await master.warehouses.create({ name })
+                ? await master.warehouses.create({ ...details, regionCode })
                 : await master.warehouses.update(editor.id, {
-                    name,
+                    ...details,
                     version: editor.version,
                   })
             if (editor === 'new') {
               setQ('')
               setFilter('')
-              page.last(data.items.length)
+              page.show((item) => item.id === row.id)
             }
             select(row.id)
             edit(undefined)
@@ -215,9 +227,33 @@ export function Warehouses({ admin }: { admin: boolean }) {
             label="Tên kho *"
             value={editor === 'new' ? '' : editor.name}
           />
-          <p className="text-body-sm text-text-secondary">
-            Mã kho do hệ thống cấp. API hiện chỉ hỗ trợ lưu tên kho.
-          </p>
+          {editor === 'new' ? (
+            <Field name="regionCode" label="Mã khu vực (VD HN, DN, HCM)" />
+          ) : (
+            <Field
+              name="warehouseCode"
+              label="Mã kho"
+              value={editor.warehouseCode}
+              readOnly
+            />
+          )}
+          <Field
+            name="address"
+            label="Địa chỉ"
+            value={editor === 'new' ? '' : (editor.address ?? '')}
+          />
+          {(editor === 'new' || editor.active == null) && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="active" />
+              Xác nhận kho đang hoạt động
+            </label>
+          )}
+          {editor === 'new' && (
+            <p className="text-body-sm text-text-secondary">
+              Mã kho tự cấp và không thể đổi. Để trống khu vực để dùng dạng
+              KHO-001.
+            </p>
+          )}
         </Modal>
       )}
       {toast}

@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 const { chromium } = createRequire(import.meta.url)('playwright-core')
 assert(env.SF_QA_PASSWORD && env.DEV_BACKEND_URL === 'http://127.0.0.1:8189')
 const server = await createServer({
-  server: { host: '127.0.0.1', strictPort: true },
+  server: { host: '127.0.0.1', port: 5189, hmr: false },
 })
 await server.listen()
 let browser
@@ -16,7 +16,7 @@ try {
   page.setDefaultTimeout(9000)
   const link = page.locator('aside a[href="/dashboard"]:visible').first()
   async function login(user) {
-    await page.goto('http://127.0.0.1:5173/login')
+    await page.goto(server.resolvedUrls.local[0] + 'login')
     await page.fill('#username', user)
     await page.fill('#password', env.SF_QA_PASSWORD)
     await page.press('#password', 'Enter')

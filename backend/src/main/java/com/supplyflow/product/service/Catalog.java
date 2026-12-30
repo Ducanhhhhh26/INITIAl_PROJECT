@@ -29,7 +29,9 @@ public class Catalog {
         if (db.queryForList("SELECT id FROM skus WHERE id=? FOR SHARE",UUID.class,id).isEmpty())
             throw Input.invalid();
     }
-    public record Product(UUID id,String name,long version) {}
+    public record Product(UUID id,String productCode,String name,long version) {}
+    private static final org.springframework.jdbc.core.RowMapper<Product> PRODUCT = (r,i) ->
+        new Product(r.getObject("id",UUID.class),r.getString("product_code"),r.getString("name"),r.getLong("version"));
     public record Sku(UUID id,UUID productId,String code,String unit,String barcode,long version) {}
     public record Page<T>(List<T> items,int page,int size,long totalElements) {}
     private void admin(Actor a) {
@@ -37,30 +39,40 @@ public class Catalog {
     }
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
-    public Page<Product> list(int page,int size) {
-        long offset=Input.offset(page,size);
-        return new Page<>(db.query("SELECT id,name,version FROM products ORDER BY id LIMIT ? OFFSET ?",
-            (r,i)->new Product(r.getObject(1,UUID.class),r.getString(2),r.getLong(3)),size,offset),
-            page,size,db.queryForObject("SELECT count(*) FROM products",Long.class));
+    public Page<Product> list(int page,int size,String productCode) {
+        var params=new HashMap<String,Object>();
+        params.put("offset",Input.offset(page,size));
+        params.put("size",size);
+        String from=" FROM products";
+        if(productCode!=null && !productCode.isBlank()) {
+            from+=" WHERE product_code=:code";
+            params.put("code",productCode.strip().toUpperCase(Locale.ROOT));
+        }
+        var jdbc=new NamedParameterJdbcTemplate(db);
+        var items=jdbc.query("SELECT id,product_code,name,version"+from+
+            " ORDER BY length(product_code),product_code LIMIT :size OFFSET :offset",params,PRODUCT);
+        return new Page<>(items,page,size,jdbc.queryForObject("SELECT count(*)"+from,params,Long.class));
     }
 
     public Product save(Actor actor,UUID id,Input body) {
         admin(actor);
         boolean create=id==null;
         String name=body.text("name");
-        long version=0;
+        Product saved;
         if(create) {
             body.only("name");
             id=UUID.randomUUID();
-            db.update("INSERT INTO products(id,name) VALUES(?,?)",id,name);
+            saved=db.queryForObject("INSERT INTO products(id,name) VALUES(?,?) RETURNING id,product_code,name,version",
+                PRODUCT,id,name);
         } else {
             body.only("name","version");
-            version=body.version()+1;
-            int n=db.update("UPDATE products SET name=?,version=version+1 WHERE id=? AND version=?",name,id,body.version());
-            if(n==0) Input.changed(n,exists(id));
+            var rows=db.query("UPDATE products SET name=?,version=version+1 WHERE id=? AND version=? "+
+                "RETURNING id,product_code,name,version",PRODUCT,name,id,body.version());
+            if(rows.isEmpty()) Input.changed(0,exists(id));
+            saved=rows.getFirst();
         }
         audit.record(actor.userId(),id,create?Changes.Action.PRODUCT_CREATED:Changes.Action.PRODUCT_UPDATED);
-        return new Product(id,name,version);
+        return saved;
     }
 
     private boolean exists(UUID id) {

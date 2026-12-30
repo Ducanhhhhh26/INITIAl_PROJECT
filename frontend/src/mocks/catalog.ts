@@ -11,8 +11,10 @@ const samples = [
   ['Túi niêm phong PE đen (mẫu cũ)', 'Thùng', 'PE-20', 'PE-30'],
   ['Màng PE quấn pallet', 'Cuộn', 'PE-50'],
 ]
+export const previewCode = (n: number) => 'SP-' + String(n).padStart(5, '0')
 export const products: Product[] = samples.map(([name], i) => ({
   id: seedId(i + 1),
+  productCode: previewCode(i + 1),
   name,
   version: 0,
 }))
@@ -41,7 +43,12 @@ for (const kind of packaging) {
   for (const family of families) {
     const index = products.length + 1
     const productId = seedId(index)
-    products.push({ id: productId, version: 0, name: kind + ' ' + family })
+    products.push({
+      id: productId,
+      productCode: previewCode(index),
+      version: 0,
+      name: kind + ' ' + family,
+    })
     const count = index <= 22 ? 41 : 40
     for (let variant = 1; variant <= count; variant++) {
       skus.push({
@@ -54,40 +61,35 @@ for (const kind of packaging) {
     }
   }
 }
-export function productCode(id: string) {
-  const index = products.findIndex((p) => p.id === id)
-  return index < 0 ? id : 'SP-' + String(index + 1).padStart(3, '0')
-}
 export const roles: Role[] = ['ADMIN', 'MANAGER', 'STAFF']
 export const locations = [
   {
-    code: 'KHO-HCM-01',
+    code: 'KHO-HCM-001',
     name: 'Kho Tổng TP.HCM',
     address: 'Lô E2a-7, Đường D1, KCN Cao, TP. Thủ Đức, TP.HCM',
   },
   {
-    code: 'KHO-HN-01',
+    code: 'KHO-HN-001',
     name: 'Kho Miền Bắc Hà Nội',
     address: 'KCN Quang Minh, Huyện Mê Linh, TP. Hà Nội',
   },
   {
-    code: 'KHO-DN-01',
+    code: 'KHO-DN-001',
     name: 'Kho Miền Trung Đà Nẵng',
     address: 'Đường số 3, KCN Hòa Khánh, Q. Liên Chiểu, Đà Nẵng',
   },
   {
-    code: 'KHO-CT-01',
+    code: 'KHO-CT-001',
     name: 'Kho Trung chuyển Cần Thơ',
     address: 'KCN Trà Nóc 1, Q. Bình Thủy, TP. Cần Thơ',
   },
 ].map((location, i) => ({ ...location, id: seedId(200 + i), active: i !== 3 }))
-export const warehouses: Warehouse[] = locations.map(({ id, name }) => ({
-  id,
-  name,
+export const warehouses: Warehouse[] = locations.map(({ code, ...site }) => ({
+  ...site,
+  warehouseCode: code,
+  regionCode: code.split('-')[1],
   version: 0,
 }))
-export const locationFor = (id: string) =>
-  locations.find((l) => l.id === id) ?? { code: id, address: '—', active: true }
 export const users: User[] = [
   { username: 'trung.nguyen', role: 'ADMIN' as const, warehouseIds: [] },
   {

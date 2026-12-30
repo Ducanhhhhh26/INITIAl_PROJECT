@@ -11,6 +11,9 @@ export type Balance = Pair & {
 export type Direction = 'IN' | 'OUT'
 export type Movement = Pair & {
   postedBy?: string
+  postedByUsername?: string
+  documentCode: string
+  orderCode?: string | null
   id: string
   stockDocumentId: string
   stockDocumentItemId: string
@@ -19,6 +22,8 @@ export type Movement = Pair & {
   postedAt: string
 }
 export type StockDocument = {
+  documentCode?: string
+  orderCode?: string | null
   id: string
   warehouseId: string
   direction: Direction

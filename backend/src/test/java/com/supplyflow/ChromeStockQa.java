@@ -13,10 +13,8 @@ public final class ChromeStockQa {
     private static final String URL = "http://127.0.0.1:8189";
 
     public static void main(String[] args) throws Exception {
-        for (int port : List.of(8189,5173)) {
-            try (var probe = new java.net.ServerSocket(port,1,java.net.InetAddress.getByName("127.0.0.1"))) {
-                if (!probe.isBound()) throw new IllegalStateException("QA port unavailable");
-            }
+        try (var probe = new java.net.ServerSocket(8189,1,java.net.InetAddress.getByName("127.0.0.1"))) {
+            if (!probe.isBound()) throw new IllegalStateException("QA port unavailable");
         }
         String runtime = UUID.randomUUID().toString();
         String migration = UUID.randomUUID().toString();

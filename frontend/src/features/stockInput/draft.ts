@@ -1,13 +1,13 @@
-﻿import type { StockDocument, Direction } from '../../api/inventory'
+import type { StockDocument, Direction } from '../../api/inventory'
 import type { Sku } from '../../api/catalog'
 import {
   actor,
   snapshot,
+  draftCode,
   ledger,
   commit,
   visibleWarehouses,
 } from '../../mocks/store'
-import { locationFor } from '../../mocks/catalog'
 
 import type { Balance } from '../../api/inventory'
 import type { Warehouse, Product } from '../../api/catalog'
@@ -49,10 +49,7 @@ export function start(
     purchaseOrderId: null,
   }
 }
-export const sites = () =>
-  visibleWarehouses().filter(
-    (w) => w.active !== false && locationFor(w.id).active,
-  )
+export const sites = () => visibleWarehouses().filter((w) => w.active !== false)
 export function guard(doc: Draft) {
   if (doc.remote) {
     if (
@@ -224,7 +221,14 @@ export function merge(doc: Draft, rows: InputRow[], expected?: string): Draft {
 export function save(doc: Draft) {
   if (doc.remote) throw Error('Chỉ lưu nháp qua API.')
   validate(doc)
-  const next = { ...doc, status: 'DRAFT' as const, version: doc.version + 1 }
+  const next = {
+    ...doc,
+    documentCode:
+      snapshot().drafts.find((d) => d.id === doc.id)?.documentCode ??
+      draftCode(doc.direction, snapshot().drafts),
+    status: 'DRAFT' as const,
+    version: doc.version + 1,
+  }
   commit({
     drafts: [next, ...snapshot().drafts.filter((d) => d.id !== doc.id)],
   })

@@ -15,7 +15,7 @@ public class StockMetrics {
     public record Day(String day,String unit,String inbound,String outbound) {}
     public record Top(UUID productId,String product,long movementCount) {}
     public record Recent(UUID id,UUID documentId,String warehouse,String product,String sku,String unit,
-                         long quantity,String direction,Instant postedAt) {}
+                         long quantity,String direction,Instant postedAt,String documentCode,String warehouseCode) {}
     public record Summary(List<Site> warehouses,List<Day> trend,List<Top> topProducts,List<Recent> recent) {}
 
     public Summary read(AnalyticsScope scope,Map<UUID,Long> low) {
@@ -46,13 +46,13 @@ public class StockMetrics {
             JOIN products p ON p.id=s.product_id GROUP BY p.id ORDER BY count(*) DESC,p.id LIMIT 5
             """,params,(r,i)->new Top(r.getObject(1,UUID.class),r.getString(2),r.getLong(3)));
         List<Recent> recent=scope.details()?db.query(posted+"""
-            SELECT m.id,d.id,w.name,p.name,s.code,s.unit,m.quantity,m.direction,d.posted_at
+            SELECT m.id,d.id,w.name,p.name,s.code,s.unit,m.quantity,m.direction,d.posted_at,d.document_code,w.warehouse_code
             """+lines+"""
             JOIN products p ON p.id=s.product_id JOIN warehouses w ON w.id=d.warehouse_id
             ORDER BY d.posted_at DESC,m.id LIMIT 5
             """,params,(r,i)->new Recent(r.getObject(1,UUID.class),r.getObject(2,UUID.class),
             r.getString(3),r.getString(4),r.getString(5),r.getString(6),r.getLong(7),r.getString(8),
-            r.getTimestamp(9).toInstant())):List.of();
+            r.getTimestamp(9).toInstant(),r.getString(10),r.getString(11))):List.of();
         return new Summary(sites,trend,top,recent);
     }
 }

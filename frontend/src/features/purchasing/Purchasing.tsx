@@ -3,7 +3,8 @@ import { apiClient } from '../../api/client'
 import {
   collect,
   restResource,
-  type Product,
+  siteLabel,
+  type Row,
   type Name,
   type Rename,
   type Query,
@@ -13,6 +14,8 @@ import { currentSession, master } from '../../api/master'
 import { asProblem } from '../../api/problem'
 import { useList, usePage } from '../master/Controls'
 
+type Supplier = Row & Name & { supplierCode: string }
+const vendorLabel = (v: Supplier) => v.name + ' · ' + v.supplierCode
 type Line = { id?: string; skuId: string; quantity: number }
 const labels = {
   DRAFT: 'Nháp',
@@ -21,6 +24,7 @@ const labels = {
   RECEIVED: 'Đã nhận',
 }
 type Order = {
+  orderCode: string
   id: string
   status: keyof typeof labels
   warehouseId: string
@@ -32,7 +36,7 @@ type Order = {
 async function load(orders: boolean) {
   const session = currentSession!
   const headers = { Authorization: 'Bearer ' + session.accessToken }
-  const suppliers = restResource<Product, Name, Rename>(session, '/suppliers')
+  const suppliers = restResource<Supplier, Name, Rename>(session, '/suppliers')
   const staff = session.role === 'STAFF'
   const [vendors, sites, skus, rows] = await Promise.all([
     staff ? [] : collect(suppliers.list),
@@ -98,7 +102,7 @@ function Workspace({
   done: (s: string) => void
 }) {
   const { vendors, sites, skus, rows, admin, staff, headers } = data
-  const [vendor, setVendor] = useState<Product>()
+  const [vendor, setVendor] = useState<Supplier>()
   const [dirty, setDirty] = useState(false)
   const [order, setOrder] = useState<Order>()
   const [lines, setLines] = useState<Line[]>([])
@@ -108,15 +112,21 @@ function Workspace({
   const [search, setSearch] = useState('')
   const match = (s: string) =>
     s.toLowerCase().includes(search.trim().toLowerCase())
-  const site = (id: string) => sites.find((w) => w.id === id)?.name ?? id
-  const supplier = (id?: string) => vendors.find((v) => v.id === id)?.name ?? ''
+  const site = (id: string) => {
+    const w = sites.find((w) => w.id === id)
+    return w ? siteLabel(w) : '—'
+  }
+  const supplier = (id?: string) => {
+    const v = vendors.find((v) => v.id === id)
+    return v ? vendorLabel(v) : ''
+  }
   const page = usePage(
     rows.filter((o) =>
       match(
         [
           site(o.warehouseId),
           supplier(o.supplierId),
-          o.id,
+          o.orderCode,
           labels[o.status],
         ].join(' '),
       ),
@@ -124,7 +134,7 @@ function Workspace({
     10,
   )
   const list = usePage(
-    vendors.filter((v) => match(v.name)),
+    vendors.filter((v) => match(vendorLabel(v))),
     10,
   )
   const editable = !staff && (!order || order.status === 'DRAFT')
@@ -219,6 +229,9 @@ function Workspace({
                 {vendor ? 'Lưu thay đổi' : 'Thêm nhà cung cấp'}
               </button>
               {vendor && (
+                <span className="font-mono">{vendor.supplierCode}</span>
+              )}
+              {vendor && (
                 <button
                   type="button"
                   className="secondary"
@@ -236,7 +249,9 @@ function Workspace({
               key={v.id}
               className="flex items-center justify-between border-t border-border pt-3 gap-3"
             >
-              <span className="break-all">{v.name}</span>
+              <span className="break-all">
+                <span>{v.name}</span> · {v.supplierCode}
+              </span>
               {admin && (
                 <button className="secondary" onClick={() => setVendor(v)}>
                   Sửa
@@ -267,7 +282,7 @@ function Workspace({
                 className="flex flex-wrap text-left gap-3 border-t border-border py-3 items-center"
                 onClick={() => select(o)}
               >
-                <strong>{o.id.slice(0, 8)}</strong>
+                <strong>{o.orderCode}</strong>
                 <span>
                   {site(o.warehouseId)} · {o.items.length} SKU
                 </span>
@@ -283,7 +298,7 @@ function Workspace({
             <section className="panel p-4 grid gap-4 min-w-0">
               <h2 className="text-title-md break-all">
                 {order
-                  ? labels[order.status] + ' · ' + order.id
+                  ? labels[order.status] + ' · ' + order.orderCode
                   : 'Lập đơn mua'}
               </h2>
               <form
@@ -325,7 +340,7 @@ function Workspace({
                       <option value="">Chọn kho</option>
                       {sites.map((w) => (
                         <option key={w.id} value={w.id}>
-                          {w.name}
+                          {siteLabel(w)}
                         </option>
                       ))}
                     </select>
@@ -342,7 +357,7 @@ function Workspace({
                         <option value="">Chọn nhà cung cấp</option>
                         {vendors.map((v) => (
                           <option key={v.id} value={v.id}>
-                            {v.name}
+                            {vendorLabel(v)}
                           </option>
                         ))}
                       </select>
@@ -437,7 +452,7 @@ function Workspace({
                       !window.confirm(
                         caption +
                           ' cho đơn ' +
-                          order.id.slice(0, 8) +
+                          order.orderCode +
                           ' theo nội dung đã lưu?',
                       )
                     )
@@ -460,7 +475,7 @@ function Workspace({
                         { headers },
                       )
                       return action === 'receipts'
-                        ? 'Đã nhập kho · Phiếu ' + result.data.stockDocumentId
+                        ? 'Đã nhập kho · Phiếu ' + result.data.documentCode
                         : 'Đã cập nhật trạng thái đơn.'
                     })
                   }}
